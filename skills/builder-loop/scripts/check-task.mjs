@@ -616,7 +616,13 @@ function main() {
 }
 
 // Chỉ chạy main khi gọi thẳng script. loop.mjs import các hàm bên dưới mà không chạy kiểm.
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main();
+function isMain() {
+  if (!process.argv[1]) return false;
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+  return real(process.argv[1]) === real(fileURLToPath(import.meta.url));
+}
+
+if (isMain()) process.exitCode = main();
 
 export {
   UsageError,
