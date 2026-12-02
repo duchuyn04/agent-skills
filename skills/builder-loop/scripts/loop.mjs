@@ -442,15 +442,14 @@ function herdr(args) {
 }
 
 // herdr agent get trả JSON. Tìm trường status ở mọi tầng để không phụ thuộc vỏ JSON.
-function agentStatus(pane) {
-  const r = herdr(['agent', 'get', pane]);
-  if (!r.ok) return 'mat';
+function parseAgentStatus(raw) {
   try {
-    const stack = [JSON.parse(r.out)];
+    const stack = [JSON.parse(raw)];
     while (stack.length) {
       const v = stack.pop();
+      if (!v || typeof v !== 'object') continue;
       for (const [k, x] of Object.entries(v)) {
-        if ((k === 'status' || k === 'state') && typeof x === 'string' && /^(idle|working|blocked|done|unknown)$/.test(x)) return x;
+        if ((k === 'agent_status' || k === 'status' || k === 'state') && typeof x === 'string' && /^(idle|working|blocked|done|unknown)$/.test(x)) return x;
         if (x && typeof x === 'object') stack.push(x);
       }
     }
@@ -458,6 +457,12 @@ function agentStatus(pane) {
     // không phải JSON thì coi như unknown
   }
   return 'unknown';
+}
+
+function agentStatus(pane) {
+  const r = herdr(['agent', 'get', pane]);
+  if (!r.ok) return 'mat';
+  return parseAgentStatus(r.out);
 }
 
 function lastStatusAt(state) {
@@ -609,4 +614,4 @@ function isMain() {
 
 if (isMain()) process.exitCode = await main();
 
-export { breaker, stuckMessage };
+export { breaker, parseAgentStatus, stuckMessage };
