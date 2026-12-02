@@ -33,6 +33,7 @@ The agent should automatically map user intent to skills:
 - Inconsistent names or domain terms, GLOSSARY.md → `domain-modeling`
 - Spaghetti code or tangled modules across files → `improve-codebase-architecture`
 - UI work → `frontend-ui-engineering`
+- Accessibility audit / a11y review → `accessibility-engineering`
 - Hand a task to a builder agent in another Herdr pane and review it → `builder-loop`
 
 ### Lifecycle Mapping (Implicit Commands)

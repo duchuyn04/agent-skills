@@ -202,6 +202,8 @@ The Task List section of the plan document stays the single progress board. `/bu
 ```markdown
 # Implementation Plan: [Feature/Project Name]
 
+Source spec: [path to the spec this plan was generated from, e.g. SPEC.md or SPEC-<change>.md; omit if no spec]
+
 ## Summary
 [Plain-language summary a beginner can follow: what we build, for whom, and the order of work. Explain each technical term at first use.]
 
@@ -313,4 +315,4 @@ Before starting implementation, confirm:
 
 ## See Also
 
-Acceptance criteria are per-task and answer "did we build the right thing?". They sit on top of the project-wide Definition of Done, the standing bar every task clears before it counts as done. See `../../references/definition-of-done.md`.
+Acceptance criteria are per-task and answer "did we build the right thing?". They sit on top of the project-wide Definition of Done, the standing bar every task clears before it counts as done. See `references/shared/definition-of-done.md`.

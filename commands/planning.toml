@@ -12,7 +12,7 @@ Read the existing spec (SPEC.md or equivalent) and the relevant codebase section
 5. Add checkpoints between phases
 6. Present the plan for human review
 
-Pick the module folder tasks/[module]/, where [module] is the kebab-case id of the module or batch of work the plan covers (for example tasks/support-desk/). Create the folder if it does not exist. Never write the plan or the task list directly under tasks/.
+Pick the module folder tasks/[module]/, where [module] is the kebab-case id of the module or batch of work the plan covers (for example tasks/support-desk/). Create the folder if it does not exist. Never write the plan or the task list directly under tasks/. If the project's agent rules or the user designate an issue tracker, create one tracker item per task and keep the plan's Task List section as an ordered index of tracker item IDs or links.
 
 Save the plan to tasks/[module]/plan.md and task list to tasks/[module]/todo.md. Add or update the module's row in tasks/README.md: folder, content with the task ID prefix, and status.
 

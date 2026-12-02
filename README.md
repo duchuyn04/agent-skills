@@ -10,7 +10,7 @@ AI coding agent là trợ lý lập trình chạy trong terminal hoặc editor, 
 
 Skill là một file hướng dẫn quy trình mà agent đọc trước khi làm việc. Ví dụ: skill `test-driven-development` bắt agent viết test trước rồi mới viết code. Giống một bảng quy trình dán trên tường xưởng: thợ mới hay thợ cũ đều làm theo cùng các bước.
 
-Bộ này có 29 skill, 4 persona và 9 lệnh tắt như `/spec`, `/plan`, `/build`. Persona là vai chuyên gia, ví dụ người review code hay người kiểm bảo mật. Bạn cài một lần, sau đó agent tự chọn skill hợp với việc đang làm.
+Bộ này có 30 skill, 5 persona và 10 lệnh tắt như `/spec`, `/plan`, `/build`, `/a11y`. Persona là vai chuyên gia, ví dụ người review code, người kiểm bảo mật hay người kiểm khả năng tiếp cận (accessibility). Bạn cài một lần, sau đó agent tự chọn skill hợp với việc đang làm.
 
 ## Khác gì so với bản gốc
 
@@ -440,10 +440,11 @@ Muốn áp dụng cho mọi dự án trên máy thì thêm dòng ở bước 2 v
 | `/ship` | Chạy checklist trước khi phát hành |
 | `/constraints` | Ghi lại ngưỡng chất lượng của dự án |
 | `/webperf` | Kiểm hiệu năng web |
+| `/a11y` | Kiểm khả năng tiếp cận (accessibility WCAG 2.2 AA) |
 
 Skill nào tự nạp trong quy trình, skill nào phải gọi tay: xem [docs/skill-usage-guide.md](docs/skill-usage-guide.md).
 
-Mô tả 25 skill gốc nằm ở [README.upstream.md](README.upstream.md). Bốn skill còn lại chỉ có ở bản này: `builder-loop` (xem mục "Dùng builder-loop") và ba skill kiến trúc (xem mục "Dùng ba skill kiến trúc").
+Mô tả 26 skill gốc nằm ở [README.upstream.md](README.upstream.md). Bốn skill còn lại chỉ có ở bản này: `builder-loop` (xem mục "Dùng builder-loop") và ba skill kiến trúc (xem mục "Dùng ba skill kiến trúc").
 
 ## Lấy bản mới từ tác giả gốc
 
