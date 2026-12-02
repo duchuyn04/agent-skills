@@ -465,13 +465,43 @@ function agentStatus(pane) {
   return parseAgentStatus(r.out);
 }
 
+// Đọc màn hình đang hiện của pane. Herdr báo `idle` cả khi agent đang đợi một lệnh dài (pytest, build),
+// nên phải nhìn màn hình để phân biệt đang chạy lệnh, hết quota hay dừng thật.
+function readScreen(pane) {
+  const r = herdr(['pane', 'read', pane, '--source', 'visible']);
+  return r.ok ? r.out : null;
+}
+
+// Bỏ dòng trạng thái cuối (ctx, quota, giờ reset đổi theo thời gian) và ký tự spinner braille,
+// phần còn lại chỉ đổi khi agent thật sự in thêm hoặc đếm giờ lệnh đang chạy.
+function screenFingerprint(text) {
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/[\u2800-\u28FF]/g, '').trimEnd());
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  if (lines.length && /ctx\s|\|\s*5h\s|\|\s*7d\s/.test(lines[lines.length - 1])) lines.pop();
+  return lines.join('\n');
+}
+
+// busy: agent đang chạy lệnh hoặc đang nghĩ. quota: agent dừng vì hết hạn mức. quiet: không thấy dấu hiệu nào.
+function classifyScreen(text) {
+  const tail = screenFingerprint(text).split('\n').slice(-12).join('\n');
+  const quota = tail.match(/^.*(quota reached|usage limit|rate limit|hết (quota|hạn mức)).*$/im);
+  if (quota) return { kind: 'quota', detail: quota[0].trim() };
+  if (/[\u2800-\u28FF]/.test(text.split(/\r?\n/).slice(-8).join('\n'))) return { kind: 'busy' };
+  // Chỉ nhận dạng dòng trạng thái đang chạy của agy: "● Running (...)", "Running command...", "Loading...", "N/M steps".
+  // Không nhận từ "Running" đứng riêng, vì lời agent đã in có thể chứa từ này khi nó đã dừng.
+  if (/^\s*●\s+Running\b|Running command|Loading\.\.\.|\d+\/\d+ steps/m.test(tail)) return { kind: 'busy' };
+  return { kind: 'quiet' };
+}
+
 function lastStatusAt(state) {
   const e = [...state.events].reverse().find((x) => x.status === state.status);
   return e ? Date.parse(e.at) : 0;
 }
 
 // Câu nhắc cần gửi reviewer, hoặc null khi chưa có gì bất thường.
-function stuckMessage(state, builder, reportMtime, at = Date.now()) {
+// screen (không bắt buộc): { kind: 'busy' | 'quota' | 'quiet', changed: boolean, detail?: string }.
+// Builder `idle` mà màn hình đang chạy lệnh hoặc vừa đổi so với lần kiểm trước thì chưa phải treo.
+function stuckMessage(state, builder, reportMtime, at = Date.now(), screen = {}) {
   if (state.status !== 'cho-builder') return null;
   const since = lastStatusAt(state);
   if (at - since < GRACE_MS) return null;
@@ -479,13 +509,17 @@ function stuckMessage(state, builder, reportMtime, at = Date.now()) {
   if (builder === 'blocked') return `NHẮC ${task}: builder ${state.builderPane} đang chờ duyệt hoặc đang hỏi (blocked). Đọc màn hình builder và hỏi người dùng trước khi trả lời thay.`;
   if (builder === 'mat') return `NHẮC ${task}: không thấy agent ở pane ${state.builderPane}. Builder có thể đã thoát.`;
   if (builder !== 'idle' && builder !== 'done') return null;
+  // Herdr báo idle nhưng màn hình đang chạy lệnh dài hoặc vẫn đang đổi: builder còn làm việc, chưa nhắc.
+  if (screen.kind === 'busy' || screen.changed) return null;
   if (reportMtime && reportMtime > since) return `NHẮC ${task}: builder đã dừng và báo cáo ${state.report} đã cập nhật nhưng chưa có tin XONG. Coi như XONG và review.`;
-  return `NHẮC ${task}: builder ${state.builderPane} đã dừng mà chưa có báo cáo mới. Đọc màn hình builder để xem nó kẹt ở đâu.`;
+  if (screen.kind === 'quota') return `NHẮC ${task}: builder ${state.builderPane} dừng vì hết hạn mức (${screen.detail ?? 'quota'}). Chưa có báo cáo mới. Đọc màn hình builder, hỏi người dùng đổi agent hoặc chờ hết hạn mức, đừng nhắc builder làm tiếp.`;
+  return `NHẮC ${task}: builder ${state.builderPane} đã dừng mà chưa có báo cáo mới. Màn hình builder không đổi và không có lệnh nào đang chạy. Đọc màn hình builder để xem nó kẹt ở đâu.`;
 }
 
 async function cmdWatch(repo, opts) {
   const everyMs = Math.max(1, Number(opts.every ?? 5)) * 60_000;
   let lastSent = null;
+  let prevFingerprint = null;
   for (;;) {
     const state = readState(repo, opts.task);
     if (!state) {
@@ -498,7 +532,17 @@ async function cmdWatch(repo, opts) {
     }
     const builder = state.builderPane ? agentStatus(state.builderPane) : 'mat';
     const mtime = state.report && fs.existsSync(state.report) ? fs.statSync(state.report).mtimeMs : 0;
-    const msg = stuckMessage(state, builder, mtime);
+    // Đọc màn hình builder để biết `idle` là đang chạy lệnh dài hay dừng thật.
+    const text = state.builderPane ? readScreen(state.builderPane) : null;
+    let screen = {};
+    if (text !== null) {
+      const fingerprint = screenFingerprint(text);
+      // Lần đầu chưa có mốc so sánh: coi là đang đổi, trừ khi chỉ kiểm một lần (--once).
+      const changed = prevFingerprint === null ? !opts.once : fingerprint !== prevFingerprint;
+      prevFingerprint = fingerprint;
+      screen = { ...classifyScreen(text), changed };
+    }
+    const msg = stuckMessage(state, builder, mtime, Date.now(), screen);
     const stamp = new Date().toLocaleTimeString();
     if (msg && msg !== lastSent && state.reviewerPane) {
       const r = herdr(['agent', 'prompt', state.reviewerPane, msg]);
@@ -506,7 +550,8 @@ async function cmdWatch(repo, opts) {
       lastSent = msg;
     } else {
       if (!msg) lastSent = null;
-      console.log(`[${stamp}] status=${state.status}, builder=${builder}${msg ? ' (đã nhắc, chờ reviewer)' : ''}`);
+      const screenNote = screen.kind ? `, man-hinh=${screen.kind}${screen.changed ? '+doi' : ''}` : '';
+      console.log(`[${stamp}] status=${state.status}, builder=${builder}${screenNote}${msg ? ' (đã nhắc, chờ reviewer)' : ''}`);
     }
     if (opts.once) return msg ? 1 : 0;
     await new Promise((r) => setTimeout(r, everyMs));
@@ -614,4 +659,4 @@ function isMain() {
 
 if (isMain()) process.exitCode = await main();
 
-export { breaker, parseAgentStatus, stuckMessage };
+export { breaker, classifyScreen, parseAgentStatus, screenFingerprint, stuckMessage };

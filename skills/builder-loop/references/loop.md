@@ -129,14 +129,18 @@ In lại bước báo XONG để dán vào cuối file review mỗi lượt.
 node "<skill>/scripts/loop.mjs" watch --task CAT-05 --every 5
 ```
 
-Cứ 5 phút, script đọc file trạng thái và hỏi Herdr trạng thái của builder. Khi `status` là `cho-builder` và đã quá 2 phút, script nhắn reviewer một câu bắt đầu bằng `NHẮC` trong các trường hợp sau:
+Cứ 5 phút, script đọc file trạng thái, hỏi Herdr trạng thái của builder và đọc màn hình hiện tại của pane builder. Herdr báo `idle` cả khi agent đang đợi một lệnh dài như pytest hay build, nên `idle` một mình chưa đủ kết luận builder đã dừng. Khi `status` là `cho-builder` và đã quá 2 phút, script nhắn reviewer một câu bắt đầu bằng `NHẮC` trong các trường hợp sau:
 
-| Builder | Báo cáo | Câu nhắc |
-|---|---|---|
-| `idle` hoặc `done` | đã cập nhật sau lúc giao việc | builder đã xong nhưng tin XONG không tới. Reviewer coi như XONG và review |
-| `idle` hoặc `done` | chưa cập nhật | builder dừng giữa chừng. Reviewer đọc màn hình builder |
-| `blocked` | bất kỳ | builder đang chờ duyệt hoặc đang hỏi. Reviewer hỏi người dùng trước khi trả lời thay |
-| không thấy agent | bất kỳ | builder có thể đã thoát |
+| Builder | Màn hình builder | Báo cáo | Câu nhắc |
+|---|---|---|---|
+| `idle` hoặc `done` | đang chạy lệnh (dòng `● Running`, `Running command`, `Loading...`, `N/M steps`, spinner) hoặc vừa đổi so với lần kiểm trước | bất kỳ | không nhắc. Builder còn đang chạy lệnh hoặc đang in ra |
+| `idle` hoặc `done` | tĩnh | đã cập nhật sau lúc giao việc | builder đã xong nhưng tin XONG không tới. Reviewer coi như XONG và review |
+| `idle` hoặc `done` | tĩnh, có dòng hết hạn mức (`quota reached`, `usage limit`, `rate limit`) | chưa cập nhật | builder dừng vì hết hạn mức. Reviewer hỏi người dùng đổi agent hoặc chờ, không nhắc builder làm tiếp |
+| `idle` hoặc `done` | tĩnh | chưa cập nhật | builder dừng giữa chừng. Reviewer đọc màn hình builder |
+| `blocked` | bất kỳ | bất kỳ | builder đang chờ duyệt hoặc đang hỏi. Reviewer hỏi người dùng trước khi trả lời thay |
+| không thấy agent | bất kỳ | bất kỳ | builder có thể đã thoát |
+
+Màn hình "tĩnh" nghĩa là nội dung pane không đổi giữa hai lần kiểm. Script bỏ dòng trạng thái cuối (ctx, quota, giờ reset) và ký tự spinner trước khi so sánh, nên bộ đếm giờ của lệnh đang chạy (`5s`, `65s`) vẫn tính là có thay đổi. Lần kiểm đầu tiên chưa có mốc so sánh nên coi là đang đổi, trừ khi chạy `--once`.
 
 Mỗi câu nhắc chỉ gửi một lần cho đến khi tình huống đổi. Script tự dừng khi task sang `xong` hoặc `dung`.
 
@@ -175,3 +179,4 @@ node "<skill>/scripts/loop.mjs" queue --next     # lấy task kế tiếp ra kh�
 | `Đã có <file>. Dùng --force để ghi đè.` | đã chạy `handoff` cho task này | sửa file có sẵn, hoặc thêm `--force` nếu muốn viết lại từ đầu |
 | `[CẢNH BÁO] Chưa biết pane id của reviewer` | chạy `handoff` ngoài Herdr | đặt `state --set reviewerPane=<id>` rồi chạy lại `handoff --force` |
 | `watch` luôn báo `builder=mat` | `builderPane` sai, hoặc pane đã đóng | xem `herdr agent list` rồi đặt lại `state --set builderPane=<id>` |
+| `watch` nhắc khi builder đang chạy test dài | lệnh dài không in dòng trạng thái mà script nhận ra, và màn hình đứng yên | đọc dòng `man-hinh=` trong log của pane `loop-watch`. Thêm mẫu dòng trạng thái của agent vào `classifyScreen` trong `scripts/loop.mjs` |
