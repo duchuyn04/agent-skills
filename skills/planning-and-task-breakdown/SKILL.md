@@ -126,6 +126,21 @@ Add explicit checkpoints to the task list target:
 - [ ] Review with human before proceeding
 ```
 
+### Step 6: Fresh-Context Review of Plan, Todo, and API Contract
+
+Before asking the human to approve the plan or starting `/build`, run a fresh-context subagent review following `references/shared/house-rules.md` (Fresh-Context Subagent Review for AI-Generated Project Docs) and `doubt-driven-development`.
+
+1. Save `tasks/[module]/plan.md`, `tasks/[module]/todo.md` (plus `todo-backend.md` and `todo-frontend.md` when present), and `tasks/[module]/api-contract.md` (plus `spec/fixtures/[module]/` when created or updated during planning) first.
+2. Review all of those coupled project docs together in one fresh-context pass. Skip `tasks/README.md` and other peripheral README files.
+3. Pass only the draft docs, the source spec, and relevant repository files. Omit chat history and planning rationale.
+4. Ask the reviewer to verify:
+   - Codebase reality: file paths, test/build commands, and existing modules match the repository.
+   - Cross-document consistency: task IDs, dependencies, routes, and progress board entries match across `tasks/[module]/plan.md`, `tasks/[module]/todo.md` (plus `todo-backend.md` / `todo-frontend.md`), `tasks/[module]/api-contract.md`, fixtures, and the spec.
+   - Task quality: every task is right-sized, vertically sliced, and has testable acceptance criteria plus runnable verification steps; UI tasks do not wait on backend tasks when parallel tracks are used.
+   - Gaps and ordering: no circular dependencies, missing prerequisites, or unaddressed spec requirements.
+5. Fix verified errors and mismatches directly in the docs; move unresolved trade-offs to `## Open Questions` in `tasks/[module]/plan.md`.
+6. Stop after at most two passes, or earlier when only minor edits remain.
+
 ## Task Sizing Guidelines
 
 | Size | Files | Scope | Example |
@@ -283,6 +298,7 @@ When a feature has UI work and backend work, plan two tracks that share only a w
 | "I can hold it all in my head" | Context windows are finite. Written plans survive session boundaries and compaction. |
 | "The old `tasks/[module]/plan.md` is stale, I'll just replace it" | Unchecked tasks may be mid-build in another session. Overwriting them destroys work state that exists nowhere else. Stop and ask. |
 | "The UI can't start until the endpoint exists" | It can start once the contract and fixtures exist. Waiting serializes two people's work. |
+| "The spec was already reviewed, so `tasks/[module]/plan.md` and `tasks/[module]/todo.md` don't need review" | Planning introduces its own errors: wrong file paths, missing dependencies, mismatched task IDs, or broken contract links. Review the coupled plan, todo, and contract docs together with fresh context. |
 
 ## Red Flags
 
@@ -296,6 +312,7 @@ When a feature has UI work and backend work, plan two tracks that share only a w
 - Dependency order isn't considered
 - A UI task depends on a backend task in a feature that has no API contract yet
 - Several tasks share one checkbox line in the Task List
+- Presenting `tasks/[module]/plan.md`, `tasks/[module]/todo.md` (or track todo files), or `tasks/[module]/api-contract.md` for approval without a fresh-context subagent review pass
 
 ## Verification
 
@@ -311,6 +328,7 @@ Before starting implementation, confirm:
 - [ ] Each task has its own line in the Task List
 - [ ] A feature with UI and backend work has an API contract, shared fixtures, and no UI task that waits on a backend task
 - [ ] The plan opens with a plain-language summary
+- [ ] A fresh-context subagent reviewed `tasks/[module]/plan.md`, `tasks/[module]/todo.md` (plus track todo files when present), and `tasks/[module]/api-contract.md` (when present) together against the spec and codebase before human approval (skipping `tasks/README.md`)
 - [ ] The human has reviewed and approved the plan
 
 ## See Also

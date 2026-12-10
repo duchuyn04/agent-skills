@@ -129,6 +129,7 @@ The house rules in `references/shared/house-rules.md` apply to every task, in ev
 - Reply to the user in Vietnamese. Keep established technical terms in English.
 - Write no em dash or en dash anywhere: code, comments, docs, commits, replies.
 - Load the `humanizer:humanizer` skill before writing or editing a prose `.md` file.
+- Run a fresh-context subagent review (via `doubt-driven-development`) on every AI-generated project doc (spec, plan, todo, api-contract, ADR, glossary, constraints) before sign-off; skip peripheral docs such as `README.md` or `CHANGELOG.md`.
 - Write new code comments in Vietnamese, one reason per meaningful step, placed before the step.
 - Run scoped slow tests while working, and the full slow suite once before reporting done.
 - Add no AI attribution line, such as `Co-Authored-By: Claude`, to commits or pull requests.

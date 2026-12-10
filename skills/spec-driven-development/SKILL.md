@@ -200,16 +200,17 @@ Run this step for greenfield projects, major features, or stack-level architectu
 
 #### Fresh-context spec review
 
-Long planning chats hide wrong assumptions and stale file names. Run one review pass before asking the human to approve a multi-file or architectural spec. Skip this review for short, single-file specs.
+Long planning chats hide wrong assumptions and stale file names. Run a fresh-context subagent review before asking the human to approve any AI-generated spec (including capability maps and delta specs), following `references/shared/house-rules.md` (Fresh-Context Subagent Review for AI-Generated Project Docs). Skip this review only for trivial typo or formatting edits and for peripheral docs such as `README.md`.
 
-1. Save the draft spec to its target file first.
+1. Save the draft spec to its target file first. When the spec also produces `tasks/[module]/api-contract.md` and `spec/fixtures/[module]/`, include those files in the same review pass.
 2. Start a fresh-context reviewer using the `doubt-driven-development` skill.
-3. Pass only the draft spec and the relevant repository files, without the earlier chat history or your rationale.
-4. Ask the reviewer to check the draft across three areas:
+3. Pass only the draft spec (plus paired contract and fixtures, when present) and the relevant repository files, without the earlier chat history or your rationale.
+4. Ask the reviewer to check the draft across four areas:
    - Codebase reality: confirm that every named file, route, symbol, and schema exists in the repository.
+   - Cross-document consistency: verify that the spec, capability map, API contract, and fixtures agree on names, routes, permissions, and limits.
    - Implementation readiness: flag vague criteria, missing error paths, or unstated limits that force guesswork.
    - Design gaps: flag unhandled edge cases, permission holes, or conflicts between sections.
-5. Fix verified factual errors and ambiguous wording directly in the spec.
+5. Fix verified factual errors and ambiguous wording directly in the spec (and paired contract/fixtures).
 6. Move unresolved product or architecture trade-offs into `## Open Questions` for the human.
 7. Stop the review loop after at most two passes or when only minor edits remain.
 
@@ -337,7 +338,7 @@ After the change ships, fold the outcome into the original spec (per Keeping the
 - One spec whose requirements span several independently testable capabilities
 - Module boundaries or build order decided implicitly during implementation because no capability map was approved up front
 - A UI and backend feature whose spec leaves response shapes to be decided during implementation
-- Sending a multi-file or architectural spec for human approval without a fresh-context review pass
+- Sending an AI-generated spec (or paired API contract) for human approval without a fresh-context review pass
 - Locking a greenfield or major architectural spec into a remembered pattern without checking current official guidance for the stack
 
 ## Verification
@@ -356,5 +357,5 @@ Before proceeding to implementation, confirm:
 - [ ] Every module spec traces to a module id in the approved map
 - [ ] The spec opens with a plain-language summary
 - [ ] A feature with UI and backend work has a contract file and shared fixtures that cover every route and event
-- [ ] For a multi-file or architectural spec, a fresh-context reviewer checked codebase reality, implementation readiness, and design gaps before human approval
+- [ ] A fresh-context reviewer checked the spec (and paired API contract/fixtures when present) for codebase reality, cross-document consistency, implementation readiness, and design gaps before human approval
 - [ ] For a greenfield project or major architectural decision, current stack patterns were checked against official sources and 2 to 3 options were compared with trade-offs

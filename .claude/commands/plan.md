@@ -12,7 +12,8 @@ Read the existing spec (SPEC.md or equivalent) and the relevant codebase section
 3. Slice work vertically (one complete path per task, not horizontal layers)
 4. Write tasks with acceptance criteria and verification steps
 5. Add checkpoints between phases
-6. Present the plan for human review
+6. Run a fresh-context subagent review (via `doubt-driven-development` and house rules) across `tasks/[module]/plan.md`, `tasks/[module]/todo.md` (plus `todo-backend.md` / `todo-frontend.md` when present), and `tasks/[module]/api-contract.md` (when present) together against the spec and codebase, fixing verified mismatches (skip `tasks/README.md`)
+7. Present the plan for human review
 
 Pick the module folder tasks/[module]/, where [module] is the kebab-case id of the module or batch of work the plan covers (for example tasks/support-desk/). Create the folder if it does not exist. Never write the plan or the task list directly under tasks/. If the project's agent rules or the user designate an issue tracker, create one tracker item per task and keep the plan's Task List section as an ordered index of tracker item IDs or links.
 

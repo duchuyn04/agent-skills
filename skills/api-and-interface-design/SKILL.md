@@ -74,6 +74,8 @@ Back the file with JSON fixtures, default `spec/fixtures/[module]/`. The backend
 
 See `references/shared/parallel-frontend-backend.md` for the fixture format, the contract helpers, and how the frontend learns that a backend route is ready.
 
+**Review every contract document with fresh context.** Whenever you create or update `tasks/[module]/api-contract.md` (and `spec/fixtures/[module]/`), run a fresh-context subagent review following `references/shared/house-rules.md` and `doubt-driven-development` before implementation starts, unless the contract was already reviewed together with the spec or plan in the same pass. Check route/permission parity with the spec, nullability (`null` vs omitted keys), error code coverage, fixture-to-contract alignment, and breaking-change risk.
+
 ### 2. Consistent Error Semantics
 
 Pick one error strategy and use it everywhere:
@@ -384,5 +386,6 @@ After designing an API:
 - [ ] The in-flight-duplicate response is a deliberate choice (409, wait, or 202) rather than whatever falls out
 - [ ] Key retention outlives the longest retry path, including dead-letter replay
 - [ ] When a UI and a backend share the API: a contract file and JSON fixtures cover every route, event and error code
+- [ ] Every created or modified `api-contract.md` (and paired fixtures) passed a fresh-context subagent review before implementation
 - [ ] Every nullable response field is present with `null` rather than omitted
 - [ ] A backend contract test compares each new route's real response with its fixture

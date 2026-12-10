@@ -269,6 +269,7 @@ Every prose document (README, spec, plan, ADR, guide) follows the house rules in
 4. Write how-to steps as a numbered list, one action per step, with the expected result and the fix for the most common error.
 5. Keep instructions at 20 words or fewer and descriptions at 25 words or fewer. Use one term per concept in the whole file.
 6. Write headings in sentence case. Use no em dash or en dash, no decorative bold, and no one-line closing sentence.
+7. Run a fresh-context subagent review (per `references/shared/house-rules.md` and `doubt-driven-development`) for AI-generated project engineering documents such as ADRs, architecture/design docs, specs, plans, task lists, API contracts, glossaries, and constraint docs before sign-off. Skip subagent review for peripheral documents such as `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE`, and general onboarding guides.
 
 ## Prose Review
 
@@ -349,6 +350,7 @@ After documenting:
 - [ ] Specs and plans open with a plain-language summary
 - [ ] New comments are in Vietnamese and state the reason for each meaningful step
 - [ ] No em dash or en dash in the changed files
+- [ ] AI-generated project engineering docs (such as ADRs and design docs) passed a fresh-context subagent review before sign-off (peripheral docs such as `README.md` and `CHANGELOG.md` skipped)
 - [ ] Change logs were appended to rather than rewritten
 - [ ] A doc whose staleness could not be determined is reported as "can't tell", not as current
 - [ ] When auditing for drift, claims in specs and docs were checked against the code and mismatches were reported with file paths

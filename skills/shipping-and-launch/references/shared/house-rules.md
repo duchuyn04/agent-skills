@@ -33,6 +33,37 @@ Applies to README files, specs, plans, task lists, glossaries and other prose `.
 - MUST title that section `Summary`, or `Tóm tắt` in a Vietnamese document. Do not add words such as "easy to understand" ("dễ hiểu") to the heading.
 - MUST write how-to steps one action per step, with the expected result and the fix for the most common error.
 
+### Fresh-Context Subagent Review for AI-Generated Project Docs
+
+Before asking the human to approve or starting implementation from an AI-generated project document, run a fresh-context subagent review using `doubt-driven-development`.
+
+Applies to (MUST review):
+
+- Specifications: `SPEC.md`, `SPEC-*.md`, `spec/SPEC-*.md`, `spec/capability-map.md`, and delta specs.
+- Implementation plans: `tasks/[module]/plan.md` and technical design or migration plans.
+- Task lists: `tasks/[module]/todo.md`, `tasks/[module]/todo-backend.md`, and `tasks/[module]/todo-frontend.md`.
+- API contracts and fixtures: `tasks/[module]/api-contract.md` and paired `spec/fixtures/[module]/*.json`.
+- Other AI-generated project engineering documents: ADRs (`docs/adr/`, `docs/decisions/`), domain glossaries (`GLOSSARY.md`, `GLOSSARY-MAP.md`), and quality contracts (`CONSTRAINTS.md`).
+
+Does NOT apply to (skip subagent review):
+
+- Peripheral and repository-meta documents: `README.md`, `tasks/README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE`, `CODE_OF_CONDUCT.md`, release notes, and general setup or onboarding guides.
+- Trivial typo or formatting-only edits that change no technical meaning.
+
+Review procedure:
+
+1. Save the draft document(s) to their target paths first.
+2. Review coupled documents from the same phase together in one pass (for example `plan.md`, `todo*.md`, and `api-contract.md`) so the reviewer catches cross-file drift.
+3. Spawn a fresh-context subagent following `doubt-driven-development` and Section 10 (main session model and effort). Pass only the draft document(s), the upstream source artifact (such as the spec), and relevant repository files. Omit chat history and author rationale.
+4. Instruct the reviewer to check four areas:
+   - Codebase reality: every named file, route, symbol, command, and schema exists or matches repository conventions.
+   - Cross-document consistency: spec, plan, todo files, API contract, and fixtures agree on names, routes, permissions, task IDs, and dependencies.
+   - Implementation readiness: criteria are testable, error paths and limits are explicit, and verification commands are runnable.
+   - Design gaps: unhandled edge cases, permission holes, missing dependencies, or contradictions between sections.
+5. Fix verified factual errors, cross-file mismatches, and ambiguous wording directly in the documents.
+6. Move unresolved product or architectural trade-offs into `## Open Questions` for the human.
+7. Stop after at most two passes, or earlier when only minor edits remain.
+
 ## 4. Controlled Writing for Comments and Docs
 
 Applies the writing rules of ASD-STE100 (Simplified Technical English) to new or modified comments and documentation, in whatever language they are written. There is no STE dictionary for Vietnamese, so MUST NOT claim full ASD-STE100 compliance. Untouched existing text may stay as it is.
@@ -143,6 +174,7 @@ Before reporting a task complete, check every changed file and the final reply:
 - [ ] Each meaningful new or modified step has a Vietnamese comment that states its reason.
 - [ ] New or modified comments and docs follow section 4: sentence length, one instruction per sentence, consistent terms, numbered procedures.
 - [ ] Prose `.md` files were written with the `humanizer:humanizer` skill loaded.
+- [ ] Every AI-generated project doc (spec, plan, todo, api-contract, ADR, glossary, constraints) passed a fresh-context subagent review before sign-off (peripheral docs such as `README.md` skipped).
 - [ ] Requested manual test cases meet section 8: case limit, fields, priority order, status values, evidence.
 - [ ] The full slow test suite passed after the last code change (section 7).
 - [ ] Commit messages carry no AI attribution lines.
