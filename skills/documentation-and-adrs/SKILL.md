@@ -105,7 +105,7 @@ PROPOSED → ACCEPTED → (SUPERSEDED or DEPRECATED)
 
 ### When to Comment
 
-Comment the *why*, not the *what*. Under the house rules (`../../references/house-rules.md`, section 6) this is a per-step duty: every meaningful new or modified processing step gets its own comment, placed directly before it, that names the invariant, business rule, security requirement, boundary or failure behavior it protects. Write new comments in Vietnamese, in one or two short sentences. The English examples below show the shape, not the language.
+Comment the *why*, not the *what*. Under the house rules (`references/shared/house-rules.md`, section 6) this is a per-step duty: every meaningful new or modified processing step gets its own comment, placed directly before it, that names the invariant, business rule, security requirement, boundary or failure behavior it protects. Write new comments in Vietnamese, in one or two short sentences. The English examples below show the shape, not the language.
 
 ```typescript
 // BAD: Restates the code
@@ -261,7 +261,7 @@ Special consideration for AI agent context:
 
 ## Writing Rules for Docs
 
-Every prose document (README, spec, plan, ADR, guide) follows the house rules in `../../references/house-rules.md`:
+Every prose document (README, spec, plan, ADR, guide) follows the house rules in `references/shared/house-rules.md`:
 
 1. Load the `humanizer:humanizer` skill before writing or editing the file.
 2. Open specs and plans with a `## Summary` section in plain language (`## Tóm tắt` in Vietnamese, with no extra words in the heading). Put technical detail after it.
@@ -295,6 +295,20 @@ Unordered history (divergent branches, a rebase, a shallow clone) means "can't t
 
 When you correct a doc that has a change log, append a dated entry that says why it changed. Never rewrite or collapse earlier entries: git keeps the old text, but the log is the only record of the reasons.
 
+### Semantic drift check
+
+Commit order only shows when files changed. A spec, README, or module doc can still disagree with the code even after a recent edit. Run a semantic drift check after a feature ships or when a document looks suspicious.
+
+1. Choose the document to audit, such as `SPEC.md`, `README.md`, or a module guide.
+2. Start a fresh-context reviewer, or compare the document directly against current source files without relying on chat memory.
+3. Verify each requirement, route, command, file path, and behavior claim in the document against the code and tests.
+4. Group every mismatch into a short drift report with three categories:
+   - Missing in code: requirements or claims in the document that the codebase does not implement.
+   - Undocumented in doc: behavior, routes, or settings in code that the document omits.
+   - Contradictions: places where the document states one behavior and the code implements another.
+5. Cite the exact document section and source file path for each finding.
+6. Update the document to match verified code, or file a fix task when code breaks an approved spec.
+
 ## Common Rationalizations
 
 | Rationalization | Reality |
@@ -305,6 +319,7 @@ When you correct a doc that has a change log, append a dated entry that says why
 | "ADRs are overhead" | A 10-minute ADR prevents a 2-hour debate about the same decision six months later. |
 | "Comments get outdated" | Comments on *why* are stable. Comments on *what* get outdated: that's why you only write the former. |
 | "I'll tidy the change log while I'm in here" | Git holds the old text; the log holds the reasons. Rewriting it destroys the only copy of the reasoning and preserves nothing. |
+| "Git shows the doc is newer than the code, so it is accurate" | Commit order only tracks edit time. A recent typo fix or same-commit edit can still leave specs or READMEs contradicting the actual code. |
 
 ## Red Flags
 
@@ -317,6 +332,7 @@ When you correct a doc that has a change log, append a dated entry that says why
 - Documentation that restates the code instead of explaining intent
 - A change log that has been rewritten rather than appended to
 - A doc called current when the commit order of the doc and its code could not be determined
+- Treating a spec or README as accurate from commit timestamps alone without checking its claims against the code
 
 ## Verification
 
@@ -335,3 +351,4 @@ After documenting:
 - [ ] No em dash or en dash in the changed files
 - [ ] Change logs were appended to rather than rewritten
 - [ ] A doc whose staleness could not be determined is reported as "can't tell", not as current
+- [ ] When auditing for drift, claims in specs and docs were checked against the code and mismatches were reported with file paths

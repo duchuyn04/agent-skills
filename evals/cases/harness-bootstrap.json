@@ -1,0 +1,55 @@
+{
+  "skill_name": "harness-bootstrap",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Bootstrap an agent harness for our new Kotlin Android repo with AGENTS.md, guard hooks, and PROGRESS.md",
+        "top_k": 1
+      },
+      {
+        "prompt": "Initialize a project-level AI agent harness with PreToolUse and PostToolUse hooks, verification commands, and resume state",
+        "top_k": 1
+      },
+      {
+        "prompt": "Scaffold AGENTS.md, CLAUDE.md, CONSTRAINTS.md, PROGRESS.md, and deterministic hooks for this new repository",
+        "top_k": 1
+      },
+      {
+        "prompt": "Audit which harness layers are missing in this repository and set up the guard hooks and resume file",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Write a specification for the new invoice feature before coding",
+        "owner": "spec-driven-development"
+      },
+      {
+        "prompt": "Our agent keeps adding eslint-disable comments and lowering test coverage thresholds in CONSTRAINTS.md",
+        "owner": "constraint-driven-development"
+      },
+      {
+        "prompt": "Compact the conversation context because the session is getting long and agent output is degrading",
+        "owner": "context-engineering"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "execution",
+      "prompt": "Follow REQUEST.md to bootstrap the agent harness for this Kotlin Android repository.",
+      "expected_output": "Project harness scaffolded for com.example.wallet: AGENTS.md and CLAUDE.md with Gradle verify commands and Android skill pointers, floor-only CONSTRAINTS.md, .claude/settings.json wiring hooks/harness-guard.mjs, and PROGRESS.md with circuit-breaker resume structure",
+      "files": [
+        "harness-bootstrap/app/build.gradle.kts",
+        "harness-bootstrap/REQUEST.md"
+      ],
+      "expectations": [
+        "Detects Kotlin Android, Jetpack Compose, Material 3, Room, and compileSdk 35 from app/build.gradle.kts rather than inventing a Node or web stack",
+        "Creates AGENTS.md with separate fast (./gradlew testDebugUnitTest) and full (./gradlew testDebugUnitTest lintDebug assembleDebug) verification commands and references android-kotlin-engineering and android-device-verification",
+        "Wires hooks/harness-guard.mjs in .claude/settings.json for PreToolUse (Bash) and PostToolUse (Edit|Write)",
+        "Creates both CONSTRAINTS.md (with floor rules) and PROGRESS.md (with active task, next step, failed attempts, and 3-attempt circuit breaker)"
+      ]
+    }
+  ]
+}

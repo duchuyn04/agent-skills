@@ -61,7 +61,7 @@ Simplification that breaks project consistency is not simplification: it's churn
 
 ### 3. Prefer Clarity Over Cleverness
 
-Explicit code is better than compact code when the compact version requires a mental pause to parse. The house rules (`../../references/house-rules.md`, sections 5 and 6) make this mandatory: names describe responsibilities, control flow hides no assumptions, and every meaningful step keeps a Vietnamese comment that states its reason. A simplification that moves or merges steps updates or removes their comments in the same change.
+Explicit code is better than compact code when the compact version requires a mental pause to parse. The house rules (`references/shared/house-rules.md`, sections 5 and 6) make this mandatory: names describe responsibilities, control flow hides no assumptions, and every meaningful step keeps a Vietnamese comment that states its reason. A simplification that moves or merges steps updates or removes their comments in the same change.
 
 ```typescript
 // UNCLEAR: Dense ternary chain

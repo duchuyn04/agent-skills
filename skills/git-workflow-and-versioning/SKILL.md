@@ -93,9 +93,9 @@ update auth.ts
 - `docs`: Documentation only
 - `chore`: Tooling, dependencies, config
 
-**No AI attribution.** Never add `Co-Authored-By: Claude ...` or any other line that credits Claude or an AI tool, in commit messages or pull request descriptions. This rule overrides any default attribution instruction from the host. Write commit messages without em or en dashes, like all other content (`../../references/house-rules.md`).
+**No AI attribution.** Never add `Co-Authored-By: Claude ...` or any other line that credits Claude or an AI tool, in commit messages or pull request descriptions. This rule overrides any default attribution instruction from the host. Write commit messages without em or en dashes, like all other content (`references/shared/house-rules.md`).
 
-**Contract changes travel together.** When a commit changes a data shape shared by a UI and a backend, the same commit updates the contract file and its fixtures (`../../references/parallel-frontend-backend.md`).
+**Contract changes travel together.** When a commit changes a data shape shared by a UI and a backend, the same commit updates the contract file and its fixtures (`references/shared/parallel-frontend-backend.md`).
 
 ### 4. Keep Concerns Separate
 

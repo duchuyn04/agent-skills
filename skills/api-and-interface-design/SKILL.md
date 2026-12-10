@@ -72,7 +72,7 @@ Back the file with JSON fixtures, default `spec/fixtures/[module]/`. The backend
 - A nullable field is always present with `null`. Never omit the key.
 - Change the contract and its fixtures in the same commit, before changing code.
 
-See `../../references/parallel-frontend-backend.md` for the fixture format, the contract helpers, and how the frontend learns that a backend route is ready.
+See `references/shared/parallel-frontend-backend.md` for the fixture format, the contract helpers, and how the frontend learns that a backend route is ready.
 
 ### 2. Consistent Error Semantics
 

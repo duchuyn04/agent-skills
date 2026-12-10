@@ -13,7 +13,7 @@ Skill này chia việc cho hai agent. Builder viết code của task trong một
 
 Lỗi được chặn bằng kiểm tra tự động trước (`scripts/check-task.mjs`, lint và test của repo), bằng phán đoán của reviewer sau. Lỗi lặp lại qua nhiều task được biến thành phép kiểm mới, để task sau không mắc lại.
 
-Phần việc lặp lại của reviewer do `scripts/loop.mjs` làm: ảnh chụp từng lượt, file trạng thái để làm tiếp sau khi mất phiên, cầu dao dừng vòng lặp sửa mãi không xong, khung file giao việc, nhắc khi builder bị treo, thống kê và hàng đợi nhiều task. Cách dùng ở `references/loop.md`. Trong skill này, `loop.mjs <lệnh>` nghĩa là `node "<thư mục skill>/scripts/loop.mjs" <lệnh>`.
+Phần việc lặp lại của reviewer do `scripts/loop.mjs` làm: ảnh chụp từng lượt, file trạng thái để làm tiếp sau khi mất phiên, cầu dao dừng vòng lặp sửa mãi không xong, khung file giao việc, theo dõi builder và reviewer bị treo, thống kê và hàng đợi nhiều task. Cách dùng ở `references/loop.md`. Trong skill này, `loop.mjs <lệnh>` nghĩa là `node "<thư mục skill>/scripts/loop.mjs" <lệnh>`.
 
 ## When to Use
 
@@ -96,6 +96,7 @@ Ghi đường dẫn đầy đủ trong mọi tin nhắn gửi builder. Builder k
    - Không có: tách pane bằng `herdr pane split --current --direction right --cwd "$PWD" --no-focus`. Sau đó mở builder bằng `herdr agent start builder --kind <kind> --pane <pane mới> -- <tham số>`. Lấy `<kind>` và `<tham số>` từ mục `Builder` của hồ sơ.
    - Lấy `pane_id` của bạn từ `"$HERDR_PANE_ID"` (ví dụ `w19:p1`) và gọi là `<pane_id reviewer>`. Lệnh `handoff` ở bước 6 tự chép giá trị thật vào file giao việc để builder báo xong bằng id này. Không đặt tên pane và không gửi theo tên: Herdr gắn tên vào phiên agent, nên tên mất khi phiên đổi (ví dụ sau `/clear` hoặc khi agent như `agy` nghỉ giữa lượt), còn `pane_id` giữ nguyên.
    - Ghi file trạng thái bằng `loop.mjs state --task <task> --set builderPane=<pane_id builder> --set reviewerPane="$HERDR_PANE_ID" --set after=<việc sau khi đạt>`. Từ đây, mỗi lần sang bước mới thì cập nhật `status` như các bước dưới, để làm tiếp được khi mất phiên.
+   - Bật theo dõi builder và reviewer bị treo ngay nếu chưa bật: chạy `loop.mjs watch --task <task>` trong pane Herdr `loop-watch`, theo mục "Theo dõi builder và reviewer bị treo: watch" ở `references/loop.md`. Bật ngay sau bước 3 giúp giám sát cả giai đoạn `chuan-bi`. Một pane theo dõi dùng cho cả task, không bật lại mỗi lượt.
 4. Tìm tiêu chí của task theo mục `Tiêu chí task`. Đọc spec và code liên quan. Ghi lại:
    - các điểm mơ hồ;
    - phần hạ tầng còn thiếu, ví dụ test chưa có;
@@ -122,11 +123,12 @@ Ghi đường dẫn đầy đủ trong mọi tin nhắn gửi builder. Builder k
    - Đọc màn hình một lần bằng `herdr agent read <pane_id builder>` để xác nhận builder đã bắt đầu.
    - Prompt còn nằm ở ô nhập: gửi `herdr agent send-keys <pane_id builder> Enter`. Một số agent (ví dụ omp) cần bước này.
    - Chạy `loop.mjs state --task <task> --set status=cho-builder`.
-   - Bật theo dõi builder bị treo nếu chưa bật: chạy `loop.mjs watch --task <task>` trong pane Herdr `loop-watch`, theo mục "Theo dõi builder bị treo" ở `references/loop.md`. Một pane theo dõi dùng cho cả task, không bật lại mỗi lượt.
+   - Kiểm tra pane `loop-watch` đang chạy `loop.mjs watch --task <task>` (đã bật ở bước 3; nếu chưa bật thì bật tại đây theo mục "Theo dõi builder và reviewer bị treo: watch" ở `references/loop.md`).
 9. Kết thúc lượt và chờ tin nhắn `XONG, báo cáo ở <đường dẫn>` từ builder. Tin nhắn đến pane của bạn như một tin nhắn mới.
    - Không chạy vòng lặp nền để chờ. Agent có thể dừng tiến trình nền khi máy thiếu bộ nhớ.
    - Không dùng `herdr agent wait` ngay sau prompt. Lệnh có thể trả về trước khi builder bắt đầu làm.
    - Tin bắt đầu bằng `NHẮC <task>` đến từ pane `loop-watch`, không phải từ builder. Báo cáo đã cập nhật thì coi như XONG và sang bước 10. Builder `blocked` thì đọc màn hình và hỏi người dùng trước khi trả lời thay.
+   - Tin bắt đầu bằng `NHẮC REVIEWER <task>` cũng đến từ `loop-watch` khi reviewer dừng giữa chừng ở `chuan-bi`, `dang-review` hoặc `commit`: kiểm tra `loop.mjs state --task <task>`, làm tiếp bước hiện tại hoặc cập nhật `status` cho đúng. Nếu sau một lần nhắc mà reviewer vẫn đứng yên (hoặc bị `blocked`, hết hạn mức, mất phiên), `loop-watch` tự báo người dùng qua `herdr notification show`.
    - Người dùng báo builder bị kẹt: đọc màn hình bằng `herdr agent read <pane_id builder>`. Hỏi người dùng trước khi trả lời thay builder.
 10. Review theo mục "Luật review". Không tin báo cáo của builder.
 

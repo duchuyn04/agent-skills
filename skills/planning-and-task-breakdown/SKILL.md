@@ -251,7 +251,7 @@ When tasks live in an external tracker, keep the Task List section above as an o
 
 Put each task on its own line in the Task List, never a whole phase on one line. Two people who tick tasks on different branches then edit different lines, and git merges their ticks without conflicts.
 
-The plan document is prose, so the house rules for Markdown apply: load the `humanizer:humanizer` skill before writing it, and follow the controlled-writing rules in `../../references/house-rules.md`.
+The plan document is prose, so the house rules for Markdown apply: load the `humanizer:humanizer` skill before writing it, and follow the controlled-writing rules in `references/shared/house-rules.md`.
 
 ## Parallelization Opportunities
 
@@ -263,7 +263,7 @@ When multiple agents or sessions are available:
 
 ### Parallel Frontend and Backend Tracks
 
-When a feature has UI work and backend work, plan two tracks that share only a written contract. The full method is in `../../references/parallel-frontend-backend.md`. In the plan:
+When a feature has UI work and backend work, plan two tracks that share only a written contract. The full method is in `references/shared/parallel-frontend-backend.md`. In the plan:
 
 1. Add a task that writes the API contract and the shared fixtures, or write them during planning.
 2. Add one contract-checker task per track: a backend helper that compares real responses with fixtures, and a frontend helper that reads fixtures and serves fake routes.

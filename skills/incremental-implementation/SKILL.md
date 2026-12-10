@@ -83,7 +83,7 @@ Rules for a slice inside one of the two tracks:
 - When a backend slice makes a route real, update the contract's "Available since" cell and tick the task's own line on the progress board.
 - Never change a data shape in code first. Change the contract and fixtures in one commit, then the code.
 
-Details: `../../references/parallel-frontend-backend.md`.
+Details: `references/shared/parallel-frontend-backend.md`.
 
 ### Risk-First Slicing
 
@@ -217,7 +217,7 @@ After each increment, verify with the repository's own commands (see the test-dr
 - [ ] Type checking passes, where the stack has one (`npx tsc --noEmit`, `mypy`, ...)
 - [ ] Linting passes (the repository's lint command)
 - [ ] The new functionality works as expected
-- [ ] Each meaningful new or modified step has a Vietnamese comment that states its reason (`../../references/house-rules.md`, section 6)
+- [ ] Each meaningful new or modified step has a Vietnamese comment that states its reason (`references/shared/house-rules.md`, section 6)
 - [ ] Changed files contain no em dash or en dash
 - [ ] The change is committed with a descriptive message and no AI attribution line
 
@@ -255,7 +255,7 @@ After completing all increments for a task:
 
 - [ ] Each increment was individually tested and committed
 - [ ] The full test suite passes, including the full slow suite after the last code change
-- [ ] The house-rules compliance check passes (`../../references/house-rules.md`, section 11)
+- [ ] The house-rules compliance check passes (`references/shared/house-rules.md`, section 11)
 - [ ] The build is clean
 - [ ] The feature works end-to-end as specified
 - [ ] No uncommitted changes remain

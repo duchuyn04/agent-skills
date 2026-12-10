@@ -19,11 +19,13 @@ Task arrives
     ├── Don't know what you want yet? ──────→ interview-me
     ├── Have a rough concept, need variants? → idea-refine
     ├── New project/feature/change? ──→ spec-driven-development
+    ├── New repo, need agent harness? ─→ harness-bootstrap
     ├── No quality bar written down? ──→ constraint-driven-development
     ├── Have a spec, need tasks? ──────→ planning-and-task-breakdown
     │   └── UI and backend in one feature? → references/parallel-frontend-backend.md
     ├── Implementing code? ────────────→ incremental-implementation
-    │   ├── UI work? ─────────────────→ frontend-ui-engineering
+    │   ├── Web UI work? ─────────────→ frontend-ui-engineering
+    │   ├── Android/Kotlin app work? ─→ android-kotlin-engineering
     │   ├── API work? ────────────────→ api-and-interface-design
     │   ├── Need better context? ─────→ context-engineering
     │   ├── Need doc-verified code? ───→ source-driven-development
@@ -32,7 +34,8 @@ Task arrives
     │   ├── Stakes high / unfamiliar code? ──→ doubt-driven-development
     │   └── Builder agent in another Herdr pane? → builder-loop
     ├── Writing/running tests? ────────→ test-driven-development
-    │   └── Browser-based? ───────────→ browser-testing-with-devtools
+    │   ├── Browser-based? ───────────→ browser-testing-with-devtools
+    │   └── Android emulator/device? ─→ android-device-verification
     ├── Something broke? ──────────────→ debugging-and-error-recovery
     ├── Reviewing code? ───────────────→ code-review-and-quality
     │   ├── Too complex? ─────────────→ code-simplification
@@ -121,7 +124,7 @@ Per-skill verification is the local check. The project-wide bar that applies to 
 
 ### 7. Follow the House Rules
 
-The house rules in `../../references/house-rules.md` apply to every task, in every skill. The repository's own `AGENTS.md` or `CLAUDE.md` wins where it states a different rule. The rules that trip agents most often:
+The house rules in `references/shared/house-rules.md` apply to every task, in every skill. The repository's own `AGENTS.md` or `CLAUDE.md` wins where it states a different rule. The rules that trip agents most often:
 
 - Reply to the user in Vietnamese. Keep established technical terms in English.
 - Write no em dash or en dash anywhere: code, comments, docs, commits, replies.
@@ -146,7 +149,7 @@ These are the subtle errors that look like productivity but create problems:
 8. Removing things you don't fully understand
 9. Building without a spec because "it's obvious"
 10. Skipping verification because "it looks right"
-11. Making the UI wait for the backend when a written API contract would let both start (see `../../references/parallel-frontend-backend.md`)
+11. Making the UI wait for the backend when a written API contract would let both start (see `references/shared/parallel-frontend-backend.md`)
 12. Reporting a task complete on a scoped test run, or before the house-rules compliance check
 
 ## Skill Rules

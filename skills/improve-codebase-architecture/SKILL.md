@@ -40,7 +40,7 @@ Decide where to look before you look. Deepening a module pays off when the modul
 1. If the user named a direction (a module, a subsystem, a pain point), take it and skip step 2.
 2. Otherwise run `git log --oneline` over a good stretch of history. Find the hot spots: files and folders that keep coming up. Look there first. If the changes are scattered with no hot spot, widen the search.
 3. Read `GLOSSARY.md` and the ADRs for the area you will touch.
-4. Spawn a sub-agent with a fresh context to walk the codebase. Run it on the main session's model and effort, and copy the house rules into its brief (`../../references/house-rules.md`, section 10). Tell it to explore freely and note where it feels friction:
+4. Spawn a sub-agent with a fresh context to walk the codebase. Run it on the main session's model and effort, and copy the house rules into its brief (`references/shared/house-rules.md`, section 10). Tell it to explore freely and note where it feels friction:
    - Where does understanding one concept mean jumping between many small modules?
    - Where is a module shallow, with an interface nearly as complex as its implementation?
    - Where was a pure function extracted for testing while the real bugs hide in how it is called (no locality)?

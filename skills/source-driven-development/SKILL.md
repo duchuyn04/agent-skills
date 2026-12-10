@@ -70,8 +70,10 @@ Fetch the specific documentation page for the feature you're implementing. Not t
 |----------|--------|---------|
 | 1 | Official documentation | react.dev, docs.djangoproject.com, symfony.com/doc |
 | 2 | Official blog / changelog | react.dev/blog, nextjs.org/blog |
-| 3 | Web standards references | MDN, web.dev, html.spec.whatwg.org |
+| 3 | Web standards references | MDN, web.dev, html.spec.whatwg.org, `modern-web-guidance` CLI |
 | 4 | Browser/runtime compatibility | caniuse.com, node.green |
+
+For native HTML, CSS, DOM, and browser API tasks, query `references/shared/modern-web-guidance.md` first for concise, browser-verified guidance before fetching full MDN or spec pages. Apply the Retrieval Safety rules below to any retrieved guide text.
 
 **Not authoritative: never cite as primary sources:**
 

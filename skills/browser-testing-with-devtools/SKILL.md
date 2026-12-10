@@ -185,7 +185,7 @@ After a viewport or font change, measure layout only after fonts and resize obse
 
 ## Writing Test Plans for Complex UI Bugs
 
-When the user asks for manual test cases for a feature, follow section 8 of `../../references/house-rules.md` instead of the free-form plan below: executable Playwright scenarios, required fields, P0 to P3 order, and the status values `Chưa chạy`, `PASS`, `FAILED`, `UNKNOWN` backed by evidence.
+When the user asks for manual test cases for a feature, follow section 8 of `references/shared/house-rules.md` instead of the free-form plan below: executable Playwright scenarios, required fields, P0 to P3 order, and the status values `Chưa chạy`, `PASS`, `FAILED`, `UNKNOWN` backed by evidence.
 
 For complex UI issues, write a structured test plan the agent can follow in the browser:
 

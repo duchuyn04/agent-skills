@@ -45,9 +45,9 @@ Never ask what you can read. Before the first question, gather:
 
 | What | Where to look |
 |------|---------------|
-| Language and stack | `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml` |
-| Test runner | dev dependencies, `test` script, existing test files |
-| Existing linters | `eslint.config.*`, `biome.json`, `.ruff.toml` |
+| Language and stack | `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `build.gradle.kts`, `gradle/libs.versions.toml` |
+| Test runner | dev dependencies, `test` script, existing test files, `./gradlew testDebugUnitTest` |
+| Existing linters | `eslint.config.*`, `biome.json`, `.ruff.toml`, `detekt.yml`, `.editorconfig` (ktlint) |
 | Coverage today | `coverage/` output, or run the suite once |
 | CI | `.github/workflows/`, `.gitlab-ci.yml` |
 | Agent harness | `.claude/`, `.codex/`, `AGENTS.md` |
@@ -147,7 +147,8 @@ Picking a dimension means installing something. Don't leave the user with a numb
 |-----------|------|---------|-----|---------|
 | Types (TS) | tsc | already there | `tsc --noEmit` | any error |
 | Types (Python) | mypy | `pip install mypy` | `mypy .` | any error |
-| Lint | your existing config | already there | `eslint .` / `biome check` / `ruff check` | any error |
+| Lint | your existing config | already there | `eslint .` / `biome check` / `ruff check` / `./gradlew lintDebug` | any error |
+| Lint (Kotlin) | ktlint or detekt | Gradle plugin | `./gradlew ktlintCheck` / `./gradlew detekt` | any error |
 | Coverage (JS) | your test runner | Vitest: `npm i -D @vitest/coverage-v8`; Jest: already there | `vitest run --coverage` (or `jest --coverage`) | coverage of changed lines |
 | Coverage (Python) | pytest-cov | `pip install pytest-cov` | `pytest --cov --cov-report=lcov` | same |
 | Security: code | Semgrep | `pipx install semgrep` | `npm run check:security` (below) | high or critical, including legacy `ERROR` |

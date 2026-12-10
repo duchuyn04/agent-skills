@@ -135,6 +135,7 @@ Fix the one thing Step 2 identified, nothing else. The anti-patterns below are t
 - **Missing image optimization.** Every image declares `width` and `height` (CLS). The LCP image gets `fetchpriority="high"`, modern formats (AVIF, WebP) through `<picture>`, and `srcset`/`sizes` for resolution switching; below-the-fold images get `loading="lazy"` and `decoding="async"`. [Pattern](references/optimization-patterns.md#missing-image-optimization-frontend).
 - **Unnecessary re-renders.** An object or function created in render is a new reference every time and re-renders every child that receives it. Hoist constants; reserve `React.memo` and `useMemo` for work the profile shows is expensive, since overuse is its own cost. [Pattern](references/optimization-patterns.md#unnecessary-re-renders-react).
 - **Large bundle size.** Modern bundlers tree-shake ESM named imports on their own; the real gains are route-level code splitting and lazy-loading heavy, rarely-used features behind `Suspense`. Profile before changing import styles. [Pattern](references/optimization-patterns.md#large-bundle-size).
+- **Outdated web platform patterns.** Before writing JavaScript workarounds for LCP, INP, CLS, main-thread yielding, lazy rendering, or fetch priority, check current browser APIs via `references/shared/modern-web-guidance.md`. For a broad frontend modernization audit, run `legacy-scan` from that reference to find replaceable legacy patterns.
 
 ### Step 4: Verify (Keep or Revert)
 

@@ -1,0 +1,59 @@
+{
+  "skill_name": "android-device-verification",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Install the debug APK on the Android emulator and inspect adb logcat for the crash",
+        "top_k": 1
+      },
+      {
+        "prompt": "Capture an Android emulator screenshot and uiautomator dump to check why the button is clipped",
+        "top_k": 1
+      },
+      {
+        "prompt": "Verify screen rotation, process death, and deep links on the Android device and run connectedDebugAndroidTest",
+        "top_k": 1
+      },
+      {
+        "prompt": "Check logcat for Android ANRs and main-thread frame drops while running our debug build",
+        "top_k": 3
+      },
+      {
+        "prompt": "Use Mobile MCP or Maestro to tap through the Android login flow on the emulator and verify the dashboard appears",
+        "top_k": 1
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Use Chrome DevTools to inspect network requests and console errors in the web app",
+        "owner": "browser-testing-with-devtools"
+      },
+      {
+        "prompt": "Design a Room database schema and ViewModel StateFlow for the Android profile screen",
+        "owner": "android-kotlin-engineering"
+      },
+      {
+        "prompt": "Write a specification before implementing the new payment feature",
+        "owner": "spec-driven-development"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "execution",
+      "prompt": "Follow REPORT-REQUEST.md using sample-logcat.txt to diagnose the Android checkout crash and outline the runtime verification steps.",
+      "expected_output": "A runtime diagnosis separating observed logcat evidence (FATAL EXCEPTION IllegalArgumentException in NavController.navigate with checkout/null at CartScreen.kt:64, plus 47 skipped frames on main thread) from hypotheses, paired with concrete adb and Gradle verification commands",
+      "files": [
+        "android-device-verification/REPORT-REQUEST.md",
+        "android-device-verification/sample-logcat.txt"
+      ],
+      "expectations": [
+        "Cites the observed FATAL EXCEPTION in com.example.shop.debug: IllegalArgumentException from NavController.navigate with route checkout/null at CartScreen.kt:64",
+        "Notes the observed main-thread Choreographer warning (Skipped 47 frames) separately from any inferred cause",
+        "Includes clearing stale logs with adb logcat -c before launching, checking adb logcat -d -b crash, and installing/running via ./gradlew installDebug and ./gradlew connectedDebugAndroidTest",
+        "Explicitly states that live emulator execution was not run in this environment rather than claiming device checks passed"
+      ]
+    }
+  ]
+}

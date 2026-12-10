@@ -21,6 +21,12 @@ Build production-quality user interfaces that are accessible, performant, and vi
 
 Run the project's own test, type-check, or lint commands. Don't install a framework, test runner, or type checker just to check your work; if the project has none, review the code against the [Verification](#verification) list and say what you could not run.
 
+## Modern Web Platform Defaults
+
+Before writing custom JavaScript or adding a UI library for native browser capabilities (dialogs, popovers, tooltips, custom selects, form validation, dark mode, container queries, scroll animations, or View Transitions), check current web platform patterns with `references/shared/modern-web-guidance.md`.
+
+Prefer native HTML and CSS primitives over hand-rolled focus traps, body scroll locks, or heavy polyfills when browser support matches the project's target. If the CLI is unavailable or Node.js is older than 22, follow the fallback in that reference and continue with the patterns below.
+
 ## Component Architecture
 
 ### File Structure
@@ -311,7 +317,7 @@ function useToggleTask() {
 
 ## Building UI Before the Backend Exists
 
-When the feature follows an API contract (`../../references/parallel-frontend-backend.md`), the UI does not wait for the backend:
+When the feature follows an API contract (`references/shared/parallel-frontend-backend.md`), the UI does not wait for the backend:
 
 1. Write the runtime schema (for example `zod`) for each response from the contract.
 2. Add a unit test that the schema parses every fixture example the screen uses.
@@ -325,7 +331,7 @@ Treat a response that fails the schema as a load error with a retry action, so a
 
 For detailed accessibility requirements and testing tools, see `references/shared/accessibility-checklist.md`.
 
-For comments, UI copy punctuation and the completion check, see `../../references/house-rules.md`. UI copy follows the same punctuation rules as code: no em dash or en dash.
+For comments, UI copy punctuation and the completion check, see `references/shared/house-rules.md`. UI copy follows the same punctuation rules as code: no em dash or en dash.
 
 ## Common Rationalizations
 

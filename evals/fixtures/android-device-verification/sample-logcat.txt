@@ -1,0 +1,9 @@
+--------- beginning of crash
+12-10 09:12:41.204 12842 12842 E AndroidRuntime: FATAL EXCEPTION: main
+12-10 09:12:41.204 12842 12842 E AndroidRuntime: Process: com.example.shop.debug, PID: 12842
+12-10 09:12:41.204 12842 12842 E AndroidRuntime: java.lang.IllegalArgumentException: Navigation destination that matches request NavDeepLinkRequest{ uri=android-app://androidx.navigation/checkout/null } cannot be found in the navigation graph ComposeNavGraph(0x0) startDestination={Destination(0x7f1) route=cart}
+12-10 09:12:41.204 12842 12842 E AndroidRuntime:     at androidx.navigation.NavController.navigate(NavController.kt:1825)
+12-10 09:12:41.204 12842 12842 E AndroidRuntime:     at com.example.shop.cart.CartScreenKt.CartScreen$lambda$3(CartScreen.kt:64)
+12-10 09:12:41.204 12842 12842 E AndroidRuntime:     at androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)
+--------- beginning of main
+12-10 09:12:39.811 12842 12842 I Choreographer: Skipped 47 frames! The application may be doing too much work on its main thread.

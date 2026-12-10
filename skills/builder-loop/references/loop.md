@@ -2,7 +2,7 @@
 
 ## Tóm tắt
 
-`scripts/loop.mjs` làm thay reviewer những việc lặp lại ở mọi task: chụp lại code của builder sau mỗi lượt, nhớ vòng lặp đang ở bước nào, dừng vòng lặp khi builder sửa mãi không xong, viết sẵn phần cố định của file giao việc, nhắc reviewer khi builder bị treo, thống kê và xếp hàng nhiều task.
+`scripts/loop.mjs` làm thay reviewer những việc lặp lại ở mọi task: chụp lại code của builder sau mỗi lượt, nhớ vòng lặp đang ở bước nào, dừng vòng lặp khi builder sửa mãi không xong, viết sẵn phần cố định của file giao việc, theo dõi builder và reviewer bị treo, thống kê và xếp hàng nhiều task.
 
 Script không đổi file nào trong thư mục làm việc và không đổi danh sách stage của repo. Mọi thứ nó ghi nằm ở hai chỗ:
 
@@ -111,7 +111,7 @@ Script điền sẵn phần giống nhau ở mọi task:
 - đường dẫn file luật của repo (`CLAUDE.md`, `AGENTS.md`), các luật cố định về commit và `git add`;
 - đường dẫn cấm lấy từ `noStage` và `noEdit`;
 - mục "Agent skills", yêu cầu TDD và phép thử đột biến, luật chạy test;
-- thư mục bằng chứng (tạo sẵn `picture/` và `video/`), đường dẫn `references/bang-chung.md` và `video-cursor.ts`. Task không có tiêu chí nhìn thấy được thì thêm `--no-evidence`;
+- thư mục bằng chứng (tạo sẵn `picture/` và `video/`), đường dẫn `bang-chung.md` và `video-cursor.ts`. Task không có tiêu chí nhìn thấy được thì thêm `--no-evidence`;
 - luật báo tiến độ, đường dẫn báo cáo, lệnh `check-task` đầy đủ;
 - bước báo XONG với `pane_id` thật của reviewer.
 
@@ -123,13 +123,17 @@ node "<skill>/scripts/loop.mjs" footer --task CAT-05 >> "<thư mục trao đổi
 
 In lại bước báo XONG để dán vào cuối file review mỗi lượt.
 
-## Theo dõi builder bị treo: watch
+## Theo dõi builder và reviewer bị treo: watch
 
 ```bash
 node "<skill>/scripts/loop.mjs" watch --task CAT-05 --every 5
 ```
 
-Cứ 5 phút, script đọc file trạng thái, hỏi Herdr trạng thái của builder và đọc màn hình hiện tại của pane builder. Herdr báo `idle` cả khi agent đang đợi một lệnh dài như pytest hay build, nên `idle` một mình chưa đủ kết luận builder đã dừng. Khi `status` là `cho-builder` và đã quá 2 phút, script nhắn reviewer một câu bắt đầu bằng `NHẮC` trong các trường hợp sau:
+Cứ 5 phút, script đọc file trạng thái, hỏi Herdr trạng thái và đọc màn hình hiện tại của cả pane builder lẫn pane reviewer. Herdr báo `idle` cả khi agent đang đợi một lệnh dài như pytest hay build, nên `idle` một mình chưa đủ kết luận agent đã dừng.
+
+### Phát hiện builder bị treo
+
+Khi `status` là `cho-builder` và đã quá 2 phút, script nhắn reviewer một câu bắt đầu bằng `NHẮC` trong các trường hợp sau:
 
 | Builder | Màn hình builder | Báo cáo | Câu nhắc |
 |---|---|---|---|
@@ -140,16 +144,31 @@ Cứ 5 phút, script đọc file trạng thái, hỏi Herdr trạng thái của 
 | `blocked` | bất kỳ | bất kỳ | builder đang chờ duyệt hoặc đang hỏi. Reviewer hỏi người dùng trước khi trả lời thay |
 | không thấy agent | bất kỳ | bất kỳ | builder có thể đã thoát |
 
+Khi gửi `NHẮC` hoặc `NHẮC REVIEWER` vào `reviewerPane`, script chờ 1.5 giây rồi kiểm tra 6 dòng cuối màn hình reviewer. Nếu đúng tiền tố tin vừa gửi vẫn còn nằm ở ô nhập và agent chưa chuyển sang chạy, script tự gửi `herdr agent send-keys <reviewerPane> Enter` một lần.
+
+### Phát hiện reviewer bị treo
+
+Script kiểm tra `reviewerPane` ở các trạng thái đang hoạt động (`chuan-bi`, `dang-review`, `commit`, `cho-builder`) sau ngưỡng 2 phút. Trạng thái `cho-nguoi-dung` không cảnh báo vì đang chờ người dùng.
+
+| Trạng thái task | Reviewer | Điều kiện phụ | Hành động |
+|---|---|---|---|
+| mọi trạng thái hoạt động | `blocked` | đã quá 2 phút | báo người dùng qua `herdr notification show --sound request`. Không gửi prompt vào reviewer |
+| mọi trạng thái hoạt động | không thấy agent (`mat`) | đã quá 2 phút | báo người dùng mở phiên mới và chạy `/builder-loop <task> tiếp` |
+| mọi trạng thái hoạt động | `idle` hoặc `done`, màn hình có dòng hết hạn mức | đã quá 2 phút | báo người dùng đổi agent hoặc chờ hết hạn mức. Không gửi prompt vào reviewer |
+| `chuan-bi`, `dang-review` | `idle` hoặc `done`, màn hình tĩnh | ở `dang-review` không có file `*-start.txt` nào trong `exchangeDir` chưa có `*-exit.txt` tương ứng | lần đầu gửi `NHẮC REVIEWER <task>` vào `reviewerPane`. Lần kiểm sau vẫn đứng yên thì báo người dùng |
+| `commit` | `idle` hoặc `done`, màn hình tĩnh | builder cũng không đang chạy (`working`, `busy`, hoặc màn hình đang đổi) | lần đầu gửi `NHẮC REVIEWER <task>`. Lần kiểm sau vẫn đứng yên thì báo người dùng |
+| `cho-builder` | `idle` hoặc `done`, màn hình tĩnh | đã gửi `NHẮC` ở chu kỳ trước mà `status` vẫn là `cho-builder`, hoặc lệnh gửi `NHẮC` thất bại | báo người dùng ngay vì reviewer không phản hồi |
+
 Màn hình "tĩnh" nghĩa là nội dung pane không đổi giữa hai lần kiểm. Script bỏ dòng trạng thái cuối (ctx, quota, giờ reset) và ký tự spinner trước khi so sánh, nên bộ đếm giờ của lệnh đang chạy (`5s`, `65s`) vẫn tính là có thay đổi. Lần kiểm đầu tiên chưa có mốc so sánh nên coi là đang đổi, trừ khi chạy `--once`.
 
-Mỗi câu nhắc chỉ gửi một lần cho đến khi tình huống đổi. Script tự dừng khi task sang `xong` hoặc `dung`.
+Mỗi câu nhắc và thông báo người dùng chỉ gửi một lần cho đến khi tình huống đổi. Ngoài `herdr notification show`, script luôn in dòng `[CẢNH BÁO REVIEWER]` kèm chuông terminal ra pane `loop-watch`. Script tự dừng khi task sang `xong` hoặc `dung`.
 
 Chạy `watch` trong một pane Herdr riêng, giống pane `test-runner` ở `chay-test-cham.md`. Không chạy bằng lệnh nền của agent, vì agent có thể dừng lệnh nền khi máy thiếu RAM.
 
 1. Tìm pane có `"label":"loop-watch"` trong `herdr pane list`. Chưa có thì tạo bằng `herdr pane split --current --direction down --ratio 0.2 --cwd "$PWD" --no-focus` rồi `herdr pane rename <pane_id> loop-watch`.
 2. Chạy `herdr pane run <pane_id> "node \"<skill>/scripts/loop.mjs\" watch --task CAT-05"`. Pane chạy PowerShell thì vẫn dùng được lệnh `node` này.
 
-`watch --once` kiểm một lần rồi thoát, mã 1 khi có câu nhắc. Dùng khi làm tiếp sau `/clear` hoặc khi người dùng báo builder có vẻ bị kẹt.
+`watch --once` kiểm một lần cho cả builder và reviewer rồi thoát, mã 1 khi một trong hai bên có cảnh báo. Dùng khi làm tiếp sau `/clear` hoặc khi người dùng báo vòng lặp có vẻ bị kẹt.
 
 ## Thống kê: stats
 

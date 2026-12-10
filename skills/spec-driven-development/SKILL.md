@@ -62,7 +62,7 @@ Build order: identity → billing, notifications → reporting
 
 **The map is gated like every phase.** The human reviews module boundaries, dependency direction, and build order before any module spec is written. Getting the map wrong is expensive; reviewing ten lines is not.
 
-**Then recurse per module.** Run Specify → Plan → Tasks → Implement for each module in dependency order. Each module gets its own spec, scoped to that module's objective, boundaries, and success criteria. Save the approved map at the project root (`CAPABILITY-MAP.md`) and each module's spec alongside it (or under `spec/`), named by module id (`SPEC-identity.md`, `SPEC-billing.md`): `/build` already accepts specs under `spec/` or at the root, and the map, not filename guessing, is the index of what exists.
+**Then recurse per module.** Run Specify → Plan → Tasks → Implement for each module in dependency order. Each module gets its own spec, scoped to that module's objective, boundaries, and success criteria. Save the approved map under `spec/` (`spec/capability-map.md`) and each module's spec alongside it, named by module id (`spec/SPEC-identity.md`, `spec/SPEC-billing.md`): `/build` accepts specs under `spec/` or at the root, and the map is the index of what exists.
 
 ### Phase 1: Specify
 
@@ -156,7 +156,7 @@ Don't silently fill in ambiguous requirements. The spec's entire purpose is to s
 [Anything unresolved that needs human input. For each one, state whether it changes a data shape or only a value.]
 ```
 
-**Write the spec under the house rules.** A spec is prose, so load the `humanizer:humanizer` skill before writing it. Follow the controlled-writing rules in `../../references/house-rules.md`: short sentences, one term per concept, numbered procedures, and no em or en dashes.
+**Write the spec under the house rules.** A spec is prose, so load the `humanizer:humanizer` skill before writing it. Follow the controlled-writing rules in `references/shared/house-rules.md`: short sentences, one term per concept, numbered procedures, and no em or en dashes.
 
 **Contract for UI and backend features.** When the feature has UI work and backend work, the spec also fixes the API contract, so the two tracks can start at the same time:
 
@@ -166,7 +166,7 @@ Don't silently fill in ambiguous requirements. The spec's entire purpose is to s
 4. Give every open question that only changes a value a fixed shape and an interim value, for example `null`.
 5. List limits the user has not set in a "Proposed limits" section, and ask the user to approve them.
 
-The method, the fixture format and the contract rules are in `../../references/parallel-frontend-backend.md`.
+The method, the fixture format and the contract rules are in `references/shared/parallel-frontend-backend.md`.
 
 **External spec tools:** This workflow is format-agnostic. If the project
 already uses OpenSpec or another specification system, keep that system's
@@ -187,6 +187,31 @@ REFRAMED SUCCESS CRITERIA:
 ```
 
 This lets you loop, retry, and problem-solve toward a clear goal rather than guessing what "faster" means.
+
+#### Survey current architectural patterns
+
+Run this step for greenfield projects, major features, or stack-level architectural decisions. Skip it for small changes that stay inside an established pattern in the codebase.
+
+1. Read existing ADRs (`docs/adr/`) and dependency manifests first so the options fit the actual stack and versions.
+2. Check current recommended architecture patterns for the stack using `source-driven-development` (official framework architecture guides, current migration docs, and web platform guidance when building for the browser).
+3. Compare 2 to 3 viable options, including the simplest baseline, on complexity, testability, migration cost, and fit with project constraints.
+4. Record the chosen direction, rejected alternatives, and source URLs in the spec. Put unresolved architectural trade-offs in `## Open Questions`.
+5. Keep the simpler or existing codebase pattern unless the newer architecture solves a concrete problem stated in the spec.
+
+#### Fresh-context spec review
+
+Long planning chats hide wrong assumptions and stale file names. Run one review pass before asking the human to approve a multi-file or architectural spec. Skip this review for short, single-file specs.
+
+1. Save the draft spec to its target file first.
+2. Start a fresh-context reviewer using the `doubt-driven-development` skill.
+3. Pass only the draft spec and the relevant repository files, without the earlier chat history or your rationale.
+4. Ask the reviewer to check the draft across three areas:
+   - Codebase reality: confirm that every named file, route, symbol, and schema exists in the repository.
+   - Implementation readiness: flag vague criteria, missing error paths, or unstated limits that force guesswork.
+   - Design gaps: flag unhandled edge cases, permission holes, or conflicts between sections.
+5. Fix verified factual errors and ambiguous wording directly in the spec.
+6. Move unresolved product or architecture trade-offs into `## Open Questions` for the human.
+7. Stop the review loop after at most two passes or when only minor edits remain.
 
 **Stop after writing the spec (CRITICAL).** Once the spec is saved:
 
@@ -296,6 +321,8 @@ After the change ships, fold the outcome into the original spec (per Keeping the
 | "The feature already has a spec, I'll just edit it for the change" | A shipped spec describes what exists. A delta spec keeps the change reviewable on its own; the original gets updated after the change ships, not before. |
 | "It's one big feature; splitting it is overhead" | If acceptance criteria cluster into independently testable groups, a monolithic spec forces every downstream task to reason over the whole contract. A ten-line capability map is the cheap alternative. |
 | "I'll decompose during planning" | Planning slices tasks within a spec. By then the oversized artifact already exists: module boundaries and dependency direction must be decided before the spec is written, not after. |
+| "I just wrote the spec, so I can spot my own gaps" | Context from the discussion hides your own assumptions. A fresh-context reviewer reads only the spec and the repository to catch mismatches early. |
+| "I already know the standard architecture for this stack" | Framework and platform patterns change across major versions. Check current official guidance before locking a new system into an outdated layout. |
 
 ## Red Flags
 
@@ -310,6 +337,8 @@ After the change ships, fold the outcome into the original spec (per Keeping the
 - One spec whose requirements span several independently testable capabilities
 - Module boundaries or build order decided implicitly during implementation because no capability map was approved up front
 - A UI and backend feature whose spec leaves response shapes to be decided during implementation
+- Sending a multi-file or architectural spec for human approval without a fresh-context review pass
+- Locking a greenfield or major architectural spec into a remembered pattern without checking current official guidance for the stack
 
 ## Verification
 
@@ -327,3 +356,5 @@ Before proceeding to implementation, confirm:
 - [ ] Every module spec traces to a module id in the approved map
 - [ ] The spec opens with a plain-language summary
 - [ ] A feature with UI and backend work has a contract file and shared fixtures that cover every route and event
+- [ ] For a multi-file or architectural spec, a fresh-context reviewer checked codebase reality, implementation readiness, and design gaps before human approval
+- [ ] For a greenfield project or major architectural decision, current stack patterns were checked against official sources and 2 to 3 options were compared with trade-offs

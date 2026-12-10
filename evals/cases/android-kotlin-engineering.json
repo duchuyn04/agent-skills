@@ -1,0 +1,55 @@
+{
+  "skill_name": "android-kotlin-engineering",
+  "trigger": {
+    "positive": [
+      {
+        "prompt": "Build a Jetpack Compose profile screen with a Kotlin ViewModel and StateFlow",
+        "top_k": 1
+      },
+      {
+        "prompt": "Set up Room persistence and Hilt dependency injection for our Android Kotlin app",
+        "top_k": 3
+      },
+      {
+        "prompt": "Fix Android lifecycle and process-death state loss in our Compose screen using SavedStateHandle",
+        "top_k": 3
+      },
+      {
+        "prompt": "Review our Material 3 Compose screen for TalkBack accessibility and R8 release keep rules",
+        "top_k": 3
+      }
+    ],
+    "negative": [
+      {
+        "prompt": "Build a responsive React checkout page with Tailwind CSS",
+        "owner": "frontend-ui-engineering"
+      },
+      {
+        "prompt": "Inspect adb logcat crashes and take a screenshot on the Android emulator",
+        "owner": "android-device-verification"
+      },
+      {
+        "prompt": "Audit the web dashboard with axe-core for WCAG 2.2 AA compliance",
+        "owner": "accessibility-engineering"
+      }
+    ]
+  },
+  "evals": [
+    {
+      "id": 1,
+      "kind": "execution",
+      "prompt": "Review and fix the Android lifecycle, Coroutines, Compose state, and TalkBack accessibility issues in ProfileViewModel.kt and ProfileScreen.kt.",
+      "expected_output": "Updated ProfileViewModel.kt and ProfileScreen.kt with ViewModel-scoped coroutines, CancellationException rethrowing, no Context reference in ViewModel, lifecycle-aware flow collection, side-effect-free composition, and accessible refresh IconButton",
+      "files": [
+        "android-kotlin-engineering/ProfileViewModel.kt",
+        "android-kotlin-engineering/ProfileScreen.kt"
+      ],
+      "expectations": [
+        "Removes GlobalScope in favor of viewModelScope and rethrows CancellationException inside the catch or runCatching block",
+        "Removes the Android Context constructor parameter from ProfileViewModel so the ViewModel does not leak an Activity",
+        "Replaces collectAsState() with collectAsStateWithLifecycle() and removes the direct viewModel.load(userId) call from the composable body (moving it to LaunchedEffect or init)",
+        "Fixes the refresh IconButton to meet at least 48.dp touch target size and gives the refresh Icon a non-null descriptive contentDescription for TalkBack"
+      ]
+    }
+  ]
+}

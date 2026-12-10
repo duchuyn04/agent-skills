@@ -58,6 +58,12 @@ jobs:
       - name: Test staged-secret scan reference
         run: node --test scripts/staged-secret-scan-test.js
 
+      - name: Test harness-guard hook
+        run: node --test scripts/harness-guard-test.js
+
+      - name: Test builder-loop watch monitoring
+        run: node --test scripts/builder-loop-watch-test.js
+
       - name: Test session-start hook payload
         run: bash hooks/session-start-test.sh
 
@@ -115,6 +121,8 @@ jobs:
           scripts/floor-guard-reference-test.js
           scripts/quality-gate-test.js
           scripts/staged-secret-scan-test.js
+          scripts/harness-guard-test.js
+          scripts/builder-loop-watch-test.js
 
       - name: Validate all skills
         run: node scripts/validate-skills.js

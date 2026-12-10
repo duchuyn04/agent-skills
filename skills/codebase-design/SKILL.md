@@ -120,6 +120,15 @@ Replace tests, do not layer them:
 3. Assert on outcomes visible through the interface, not on internal state.
 4. If a test must change when only the implementation changes, it tests past the interface. Rewrite it.
 
+## Check current ecosystem patterns
+
+Before designing a new module or choosing a seam in a fast-moving or unfamiliar stack, check current official patterns with `source-driven-development` instead of relying only on memory.
+
+1. Verify whether the current version of the framework, runtime, or web platform already provides a native mechanism that removes a wrapper module or simplifies the seam.
+2. Include any relevant modern pattern as one candidate in `Design it twice` below.
+3. Judge the newer pattern with the same yardstick as every other candidate: depth, locality, seam placement, and the deletion test.
+4. Adopt a newer pattern only when it increases leverage or shrinks the interface compared to the simpler baseline. Reject extra layers that add shallow pass-through modules.
+
 ## Design it twice
 
 The first interface idea is rarely the best. When the user wants to explore alternatives for a chosen module, design it several ways in parallel and compare.
@@ -131,13 +140,14 @@ The first interface idea is rarely the best. When the user wants to explore alte
    - Agent 3: optimize for the most common caller, so the default case is trivial.
    - Agent 4, when it applies: design around ports and adapters for the cross-seam dependencies.
 3. Put the vocabulary from this skill and the project's `GLOSSARY.md` terms into every brief. Each sub-agent then names things the same way.
-4. Run every sub-agent on the main session's model and effort, and copy the house rules into the brief (`../../references/house-rules.md`, section 10).
+4. Run every sub-agent on the main session's model and effort, and copy the house rules into the brief (`references/shared/house-rules.md`, section 10).
 5. Ask each sub-agent to return: the interface (types, methods, parameters, invariants, ordering, error modes), a usage example, what the implementation hides, the dependency strategy and adapters, and the trade-offs.
 6. Present the designs one at a time. Then compare them in prose on depth, locality and seam placement.
 7. End with your own recommendation and say why. If parts of two designs combine well, propose the hybrid. Give a strong opinion, not a menu.
 
 ## Related skills
 
+- `source-driven-development`: verifies current official framework and platform patterns before locking in a module shape
 - `api-and-interface-design`: contracts for outside consumers, versioning, error semantics
 - `domain-modeling`: names for the concepts that make good seams
 - `improve-codebase-architecture`: scans an existing codebase for deepening candidates using this vocabulary
@@ -154,6 +164,7 @@ The first interface idea is rarely the best. When the user wants to explore alte
 | "Tests need access to the internals" | A test that reaches past the interface couples to the implementation. Change the module's shape or test the outcome. |
 | "A layer per concern keeps things tidy" | A layer that only forwards calls is a shallow module. Delete it and see what breaks. |
 | "I will say 'service' or 'component', everyone understands" | Mixed words hide whether you mean an interface, a module or a seam. Use the vocabulary. |
+| "I already know the usual architecture for this stack" | Current platform or framework versions may already solve the problem natively, removing an entire shallow layer. Check official guidance first, then test it against depth and the deletion test. |
 
 ## Red Flags
 
@@ -164,6 +175,7 @@ The first interface idea is rarely the best. When the user wants to explore alte
 - Tests that mock the module's own helpers
 - Tests that fail after a refactor that kept behavior the same
 - Design discussion that uses "service", "component", "API" and "boundary" for the same thing
+- Adopting a trendy architecture pattern without proving higher leverage, or copying an outdated stack pattern without checking current official guidance
 
 ## Verification
 
@@ -175,3 +187,4 @@ After designing or changing a module, confirm:
 - [ ] Tests cross the module's interface and assert on outcomes
 - [ ] Old unit tests of merged shallow modules are deleted, not kept beside the new tests
 - [ ] The design and its explanation use only the vocabulary above
+- [ ] When designing in an unfamiliar or fast-moving stack, current official patterns were checked and judged by depth, locality, and the deletion test

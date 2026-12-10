@@ -249,7 +249,7 @@ For crash or rollback behavior, exercise the real boundary: an injected exceptio
 
 ### Contract Tests Against Shared Fixtures
 
-When a UI and a backend share an API contract with JSON fixtures (`../../references/parallel-frontend-backend.md`), both sides test against the same files:
+When a UI and a backend share an API contract with JSON fixtures (`references/shared/parallel-frontend-backend.md`), both sides test against the same files:
 
 - **Backend:** for each new route, call the real endpoint and compare the response with the fixture example of the same scenario. Compare status, key set and value kinds, not values.
 - **Frontend:** for each screen, assert that the runtime schema parses every fixture example it uses.
@@ -259,11 +259,11 @@ Prove each contract test with one mutation: remove a key or change a type, and w
 
 ### Test Scope While Working
 
-Run the fast suites (unit, architecture) in full after each change. Run only the slow suites (integration, end to end) of the changed module and its callers while the task is in progress. Run the full slow suite once after the last code change, and after any change to shared code, before reporting the task complete. A scoped run never proves completion. See section 7 of `../../references/house-rules.md`.
+Run the fast suites (unit, architecture) in full after each change. Run only the slow suites (integration, end to end) of the changed module and its callers while the task is in progress. Run the full slow suite once after the last code change, and after any change to shared code, before reporting the task complete. A scoped run never proves completion. See section 7 of `references/shared/house-rules.md`.
 
 ### Manual Test Cases
 
-When the user asks for manual test cases, write executable Playwright scenarios and follow section 8 of `../../references/house-rules.md`: at most 100 cases, the fields ID, Group, Steps, Expected Result, Priority, Status and Notes, priority order P0 to P3, and the status values `Chưa chạy`, `PASS`, `FAILED`, `UNKNOWN`. Never mark `PASS` without a Playwright run of that exact scenario.
+When the user asks for manual test cases, write executable Playwright scenarios and follow section 8 of `references/shared/house-rules.md`: at most 100 cases, the fields ID, Group, Steps, Expected Result, Priority, Status and Notes, priority order P0 to P3, and the status values `Chưa chạy`, `PASS`, `FAILED`, `UNKNOWN`. Never mark `PASS` without a Playwright run of that exact scenario.
 
 ### Use the Arrange-Act-Assert Pattern
 

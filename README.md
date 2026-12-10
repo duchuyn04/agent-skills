@@ -10,7 +10,7 @@ AI coding agent là trợ lý lập trình chạy trong terminal hoặc editor, 
 
 Skill là một file hướng dẫn quy trình mà agent đọc trước khi làm việc. Ví dụ: skill `test-driven-development` bắt agent viết test trước rồi mới viết code. Giống một bảng quy trình dán trên tường xưởng: thợ mới hay thợ cũ đều làm theo cùng các bước.
 
-Bộ này có 30 skill, 5 persona và 10 lệnh tắt như `/spec`, `/plan`, `/build`, `/a11y`. Persona là vai chuyên gia, ví dụ người review code, người kiểm bảo mật hay người kiểm khả năng tiếp cận (accessibility). Bạn cài một lần, sau đó agent tự chọn skill hợp với việc đang làm.
+Bộ này có 33 skill, 5 persona và 10 lệnh tắt như `/spec`, `/plan`, `/build`, `/a11y`. Persona là vai chuyên gia, ví dụ người review code, người kiểm bảo mật hay người kiểm khả năng tiếp cận (accessibility). Bạn cài một lần, sau đó agent tự chọn skill hợp với việc đang làm.
 
 ## Khác gì so với bản gốc
 
@@ -23,6 +23,8 @@ Bộ này có 30 skill, 5 persona và 10 lệnh tắt như `/spec`, `/plan`, `/b
 | Tên plugin và marketplace mới | Lệnh và skill mang tiền tố `duchuyn04-agent-skills:`, ví dụ `/duchuyn04-agent-skills:spec`. Không lẫn với bản gốc tên `agent-skills` | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` |
 | Skill `builder-loop` | Giao một task cho agent builder chạy ở pane Herdr khác, review từng lượt và yêu cầu sửa đến khi đạt. Script `check-task` tự kiểm đường dẫn cấm, tiêu chí bị viết lại, chữ cấm và ảnh bằng chứng ở mọi lượt | `skills/builder-loop/SKILL.md` |
 | Ba skill giữ code không rối | `codebase-design`, `domain-modeling` và `improve-codebase-architecture`: thiết kế module gọn, thống nhất tên gọi, rà soát kiến trúc code đang rối | `skills/codebase-design/SKILL.md` và hai skill cùng nhóm |
+| Hai skill Android Kotlin | `android-kotlin-engineering` (Jetpack Compose, ViewModel, Coroutines, Room, TalkBack, R8) và `android-device-verification` (kiểm tra runtime trên emulator/thiết bị qua Gradle, `adb`, `logcat`) | `skills/android-kotlin-engineering/SKILL.md`, `skills/android-device-verification/SKILL.md` |
+| Khung harness và hook cưỡng chế | `harness-bootstrap` khởi tạo `AGENTS.md`, `CONSTRAINTS.md`, `PROGRESS.md` và gắn hook `hooks/harness-guard.mjs` tự chặn lộ secret, xóa test, `--no-verify`, ghi công AI và dấu gạch dài | `skills/harness-bootstrap/SKILL.md`, `hooks/harness-guard.mjs` |
 
 Khi repo bạn làm việc có `AGENTS.md` hoặc `CLAUDE.md` ghi luật khác, luật của repo đó được ưu tiên.
 
@@ -444,7 +446,7 @@ Muốn áp dụng cho mọi dự án trên máy thì thêm dòng ở bước 2 v
 
 Skill nào tự nạp trong quy trình, skill nào phải gọi tay: xem [docs/skill-usage-guide.md](docs/skill-usage-guide.md).
 
-Mô tả 26 skill gốc nằm ở [README.upstream.md](README.upstream.md). Bốn skill còn lại chỉ có ở bản này: `builder-loop` (xem mục "Dùng builder-loop") và ba skill kiến trúc (xem mục "Dùng ba skill kiến trúc").
+Mô tả 26 skill gốc nằm ở [README.upstream.md](README.upstream.md). Bảy skill còn lại chỉ có ở bản này: `builder-loop` (xem mục "Dùng builder-loop"), ba skill kiến trúc (xem mục "Dùng ba skill kiến trúc"), hai skill Android Kotlin (`android-kotlin-engineering`, `android-device-verification`) và `harness-bootstrap`.
 
 ## Lấy bản mới từ tác giả gốc
 

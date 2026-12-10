@@ -32,8 +32,11 @@ The agent should automatically map user intent to skills:
 - Module shape, seams, testable design → `codebase-design`
 - Inconsistent names or domain terms, GLOSSARY.md → `domain-modeling`
 - Spaghetti code or tangled modules across files → `improve-codebase-architecture`
-- UI work → `frontend-ui-engineering`
+- UI work (web) → `frontend-ui-engineering`
+- Android / Kotlin app work (Jetpack Compose, ViewModel, Coroutines, Room, Gradle/R8) → `android-kotlin-engineering`
+- Android runtime verification (emulator/device, `adb`, `logcat`, `connectedDebugAndroidTest`) → `android-device-verification`
 - Accessibility audit / a11y review → `accessibility-engineering`
+- Bootstrap a project agent harness (`AGENTS.md`, `CONSTRAINTS.md`, `PROGRESS.md`, guard hooks) → `harness-bootstrap`
 - Hand a task to a builder agent in another Herdr pane and review it → `builder-loop`
 
 ### Lifecycle Mapping (Implicit Commands)

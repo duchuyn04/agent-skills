@@ -3,7 +3,7 @@
 //
 // check-task.mjs kiểm code của builder. Script này lo phần việc lặp lại của reviewer:
 // ảnh chụp review theo lượt, file trạng thái để làm tiếp sau khi mất phiên, cầu dao
-// dừng vòng lặp xoay vòng, khung file giao việc, theo dõi builder bị treo, thống kê
+// dừng vòng lặp xoay vòng, khung file giao việc, theo dõi builder và reviewer bị treo, thống kê
 // và hàng đợi nhiều task. Cách dùng chi tiết ở references/loop.md.
 //
 // Trạng thái lưu trong <thư mục .git chung>/builder-loop/, ngoài thư mục làm việc,
@@ -35,7 +35,9 @@ const STATE_KEYS = ['status', 'builderPane', 'reviewerPane', 'module', 'exchange
 const FLAGS = new Set(['force', 'list', 'next', 'stat', 'no-evidence', 'once']);
 const ID_STREAK = 3; // cùng một mã lỗi còn mở ở 3 lượt liên tiếp thì ngắt
 const FLAT_ROUNDS = 3; // số lỗi chặn không giảm qua 3 lượt (2 lần so) thì ngắt
-const GRACE_MS = 2 * 60_000; // builder vừa dừng chưa tới 2 phút thì chưa nhắc
+const GRACE_MS = 2 * 60_000; // builder hoặc reviewer vừa dừng chưa tới 2 phút thì chưa nhắc
+const ENTER_CHECK_DELAY_MS = 1500; // chờ ngắn sau khi gửi prompt để kịp thấy chữ kẹt ở ô nhập
+const ENTER_TAIL_LINES = 6; // chỉ quét vài dòng cuối màn hình, tránh khớp nhầm log cũ phía trên
 
 const USAGE = `Cách dùng (chạy ở gốc repo, hoặc thêm --repo <thư mục>):
   node loop.mjs snapshot --task <mã>                  tạo ảnh chụp lượt kế tiếp
@@ -434,7 +436,7 @@ function cmdFooter(repo, opts) {
   return 0;
 }
 
-// ---------- theo dõi builder ----------
+// ---------- theo dõi builder và reviewer ----------
 
 function herdr(args) {
   const r = spawnSync('herdr', args, { encoding: 'utf8', env: { ...process.env, MSYS_NO_PATHCONV: '1' } });
@@ -459,16 +461,16 @@ function parseAgentStatus(raw) {
   return 'unknown';
 }
 
-function agentStatus(pane) {
-  const r = herdr(['agent', 'get', pane]);
+function agentStatus(pane, runHerdr = herdr) {
+  const r = runHerdr(['agent', 'get', pane]);
   if (!r.ok) return 'mat';
   return parseAgentStatus(r.out);
 }
 
 // Đọc màn hình đang hiện của pane. Herdr báo `idle` cả khi agent đang đợi một lệnh dài (pytest, build),
 // nên phải nhìn màn hình để phân biệt đang chạy lệnh, hết quota hay dừng thật.
-function readScreen(pane) {
-  const r = herdr(['pane', 'read', pane, '--source', 'visible']);
+function readScreen(pane, runHerdr = herdr) {
+  const r = runHerdr(['pane', 'read', pane, '--source', 'visible']);
   return r.ok ? r.out : null;
 }
 
@@ -491,6 +493,30 @@ function classifyScreen(text) {
   // Không nhận từ "Running" đứng riêng, vì lời agent đã in có thể chứa từ này khi nó đã dừng.
   if (/^\s*●\s+Running\b|Running command|Loading\.\.\.|\d+\/\d+ steps/m.test(tail)) return { kind: 'busy' };
   return { kind: 'quiet' };
+}
+
+// Nếu exchangeDir có file *-start.txt mà chưa có *-exit.txt tương ứng, pane test-runner đang chạy lệnh chậm.
+function hasActiveSlowTest(exchangeDir) {
+  if (!exchangeDir || !fs.existsSync(exchangeDir)) return false;
+  const files = new Set(fs.readdirSync(exchangeDir));
+  for (const name of files) {
+    if (!name.endsWith('-start.txt')) continue;
+    const exitName = name.slice(0, -'-start.txt'.length) + '-exit.txt';
+    if (!files.has(exitName)) return true;
+  }
+  return false;
+}
+
+// Chỉ bấm Enter khi đúng tiền tố tin vừa gửi còn nằm ở cuối màn hình và agent chưa bắt đầu chạy.
+// Kiểm tra tiền tố giúp tránh bấm Enter nhầm vào dòng chữ gợi ý mờ của giao diện agent.
+function shouldPressEnter(screenText, prefix, agentState) {
+  if (!screenText || !prefix) return false;
+  if (agentState === 'working') return false;
+  if (classifyScreen(screenText).kind === 'busy') return false;
+  const nonEmpty = screenFingerprint(screenText)
+    .split('\n')
+    .filter((line) => line.trim().length > 0);
+  return nonEmpty.slice(-ENTER_TAIL_LINES).some((line) => line.includes(prefix));
 }
 
 function lastStatusAt(state) {
@@ -516,45 +542,289 @@ function stuckMessage(state, builder, reportMtime, at = Date.now(), screen = {})
   return `NHẮC ${task}: builder ${state.builderPane} đã dừng mà chưa có báo cáo mới. Màn hình builder không đổi và không có lệnh nào đang chạy. Đọc màn hình builder để xem nó kẹt ở đâu.`;
 }
 
+// Quyết định hành động khi reviewer bị treo, hoặc null nếu reviewer đang làm việc hoặc chờ hợp lệ.
+function reviewerStuckDecision(state, reviewer, opts = {}) {
+  if (['xong', 'dung', 'cho-nguoi-dung'].includes(state.status)) return null;
+  const {
+    at = Date.now(),
+    screen = {},
+    builder = 'unknown',
+    builderScreen = {},
+    slowTestActive = false,
+    builderReminded = false,
+    promptFailed = false,
+    alreadyNudged = false,
+  } = opts;
+  const task = state.task;
+  const pane = state.reviewerPane || '<chưa đặt>';
+  const title = `builder-loop: ${task}`;
+
+  // Gửi tin NHẮC thất bại là lỗi giao tiếp rõ ràng nên báo người dùng ngay, không chờ grace period.
+  if (promptFailed) {
+    return {
+      action: 'notify',
+      key: `prompt-failed:${state.status}`,
+      title,
+      message: `Không gửi được tin NHẮC vào reviewer ${pane} ở trạng thái ${state.status}. Kiểm tra pane reviewer hoặc chạy /builder-loop ${task} tiếp.`,
+    };
+  }
+
+  const since = lastStatusAt(state);
+  if (at - since < GRACE_MS) return null;
+
+  // Ba tình huống cần người dùng can thiệp ngay ở mọi trạng thái hoạt động, tuyệt đối không gửi prompt tự động.
+  if (reviewer === 'blocked') {
+    return {
+      action: 'notify',
+      key: 'reviewer-blocked',
+      title,
+      message: `Reviewer ${pane} đang chờ duyệt hoặc đang hỏi (blocked) ở trạng thái ${state.status}. Mở pane reviewer để trả lời.`,
+    };
+  }
+  if (reviewer === 'mat') {
+    return {
+      action: 'notify',
+      key: 'reviewer-missing',
+      title,
+      message: `Không thấy agent reviewer ở pane ${pane}. Mở phiên mới và chạy /builder-loop ${task} tiếp.`,
+    };
+  }
+  if ((reviewer === 'idle' || reviewer === 'done') && screen.kind === 'quota') {
+    return {
+      action: 'notify',
+      key: 'reviewer-quota',
+      title,
+      message: `Reviewer ${pane} dừng vì hết hạn mức (${screen.detail ?? 'quota'}). Đổi agent hoặc chờ hết hạn mức, rồi chạy /builder-loop ${task} tiếp.`,
+    };
+  }
+
+  if (reviewer !== 'idle' && reviewer !== 'done') return null;
+  // Màn hình reviewer đang có lệnh chạy hoặc vừa đổi thì reviewer vẫn đang làm việc.
+  if (screen.kind === 'busy' || screen.changed) return null;
+
+  // Ở cho-builder, reviewer đứng yên là bình thường trừ khi đã nhận NHẮC ở chu kỳ trước mà vẫn không đổi trạng thái.
+  if (state.status === 'cho-builder') {
+    if (!builderReminded) return null;
+    return {
+      action: 'notify',
+      key: 'reviewer-no-response',
+      title,
+      message: `Reviewer ${pane} không phản hồi sau tin NHẮC ở trạng thái cho-builder. Kiểm tra pane reviewer hoặc chạy /builder-loop ${task} tiếp.`,
+    };
+  }
+
+  // Ở dang-review, reviewer dừng lượt để chờ pane test-runner chạy bộ test chậm là hợp lệ.
+  if (state.status === 'dang-review' && slowTestActive) return null;
+
+  // Ở commit, reviewer giao việc commit cho builder nên chờ khi builder còn chạy là hợp lệ.
+  if (state.status === 'commit' && (builder === 'working' || builderScreen.kind === 'busy' || builderScreen.changed)) {
+    return null;
+  }
+
+  // Thử nhắc nhẹ reviewer 1 lần khi nó dừng tĩnh vô hại; chu kỳ sau vẫn đứng yên mới báo người dùng.
+  if (!alreadyNudged) {
+    return {
+      action: 'nudge',
+      key: `nudge:${state.status}`,
+      title,
+      message: `NHẮC REVIEWER ${task}: trạng thái đang là ${state.status} nhưng màn hình reviewer không đổi. Tiếp tục bước hiện tại hoặc cập nhật state.`,
+    };
+  }
+  return {
+    action: 'notify',
+    key: `stuck:${state.status}`,
+    title,
+    message: `Reviewer ${pane} vẫn đứng yên ở trạng thái ${state.status} sau khi đã nhắc. Kiểm tra pane reviewer hoặc chạy /builder-loop ${task} tiếp.`,
+  };
+}
+
+// Tạo bộ nhớ giữa các lượt kiểm tra của watch để tách biệt dấu vân tay màn hình và chống lặp cảnh báo.
+function createWatchContext() {
+  return {
+    lastStatus: null,
+    prevBuilderFingerprint: null,
+    prevReviewerFingerprint: null,
+    lastBuilderSent: null,
+    builderReminded: false,
+    reviewerNudgedKey: null,
+    lastUserAlert: null,
+  };
+}
+
+function defaultWatchIo() {
+  return {
+    herdr,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    now: () => Date.now(),
+    log: (line) => console.log(line),
+    bell: () => process.stdout.write('\x07'),
+  };
+}
+
+// So sánh màn hình hiện tại với lần kiểm trước của riêng một pane (builder hoặc reviewer).
+function inspectPaneScreen(pane, prevFingerprint, once, runHerdr) {
+  if (!pane) return { screen: {}, fingerprint: prevFingerprint };
+  const text = readScreen(pane, runHerdr);
+  if (text === null) return { screen: {}, fingerprint: prevFingerprint };
+  const fingerprint = screenFingerprint(text);
+  // Lần đầu chưa có mốc so sánh: coi là đang đổi, trừ khi chỉ kiểm một lần (--once).
+  const changed = prevFingerprint === null ? !once : fingerprint !== prevFingerprint;
+  return { screen: { ...classifyScreen(text), changed }, fingerprint };
+}
+
+// Gửi prompt vào pane đích và chỉ bấm Enter một lần nếu thấy đúng tiền tố tin nhắn nằm kẹt ở ô nhập.
+// Trả kèm nội dung màn hình sau khi gửi để watch cập nhật mốc so sánh, tránh coi tin vừa gửi là hoạt động mới.
+async function sendPromptWithSafeEnter(pane, message, prefix, io) {
+  const r = io.herdr(['agent', 'prompt', pane, message]);
+  if (!r.ok) return { ok: false, pressedEnter: false, postScreen: null };
+  await io.sleep(ENTER_CHECK_DELAY_MS);
+  const afterText = readScreen(pane, io.herdr);
+  const afterStatus = agentStatus(pane, io.herdr);
+  if (shouldPressEnter(afterText, prefix, afterStatus)) {
+    io.herdr(['agent', 'send-keys', pane, 'Enter']);
+    const afterEnterText = readScreen(pane, io.herdr);
+    return { ok: true, pressedEnter: true, postScreen: afterEnterText ?? afterText };
+  }
+  return { ok: true, pressedEnter: false, postScreen: afterText };
+}
+
+// Gửi thông báo ra màn hình người dùng qua Herdr và phát chuông terminal dự phòng.
+function notifyUser(title, message, io) {
+  const r = io.herdr(['notification', 'show', title, '--body', message, '--sound', 'request']);
+  io.bell();
+  return r.ok;
+}
+
+// Chạy một chu kỳ kiểm tra cả builder và reviewer, trả mã 1 nếu có cảnh báo ở một trong hai bên.
+async function watchTick(repo, task, opts, ctx, io = defaultWatchIo()) {
+  const state = readState(repo, task);
+  if (!state) {
+    console.error(`Chưa có file trạng thái của ${task}.`);
+    return { done: true, code: 1 };
+  }
+  if (['xong', 'dung'].includes(state.status)) {
+    io.log(`${task} đã ở trạng thái ${state.status}. Dừng theo dõi.`);
+    return { done: true, code: 0 };
+  }
+
+  // Đổi trạng thái nghĩa là vòng lặp đã tiến thêm một bước, nên xóa cờ nhắc và cảnh báo của trạng thái cũ.
+  if (ctx.lastStatus !== null && ctx.lastStatus !== state.status) {
+    ctx.lastBuilderSent = null;
+    ctx.builderReminded = false;
+    ctx.reviewerNudgedKey = null;
+    ctx.lastUserAlert = null;
+  }
+  ctx.lastStatus = state.status;
+
+  const at = io.now();
+  const builder = state.builderPane ? agentStatus(state.builderPane, io.herdr) : 'mat';
+  const reviewer = state.reviewerPane ? agentStatus(state.reviewerPane, io.herdr) : 'mat';
+  const mtime = state.report && fs.existsSync(state.report) ? fs.statSync(state.report).mtimeMs : 0;
+
+  const builderInspect = inspectPaneScreen(state.builderPane, ctx.prevBuilderFingerprint, opts.once, io.herdr);
+  ctx.prevBuilderFingerprint = builderInspect.fingerprint;
+  const builderScreen = builderInspect.screen;
+
+  const reviewerInspect = inspectPaneScreen(state.reviewerPane, ctx.prevReviewerFingerprint, opts.once, io.herdr);
+  ctx.prevReviewerFingerprint = reviewerInspect.fingerprint;
+  const reviewerScreen = reviewerInspect.screen;
+
+  // Khi reviewer hoạt động trở lại, xóa cờ đã nhắc và cảnh báo để lần treo sau vẫn phát hiện được.
+  const reviewerActive = reviewer === 'working' || reviewerScreen.kind === 'busy' || reviewerScreen.changed;
+  if (reviewerActive) {
+    ctx.reviewerNudgedKey = null;
+    ctx.lastUserAlert = null;
+  }
+
+  const stamp = new Date(at).toLocaleTimeString();
+  const builderMsg = stuckMessage(state, builder, mtime, at, builderScreen);
+  const wasRemindedBefore = ctx.builderReminded;
+  const reviewerCannotPrompt = reviewer === 'blocked' || reviewer === 'mat' || reviewerScreen.kind === 'quota';
+
+  let promptFailed = false;
+  let builderAlerted = Boolean(builderMsg);
+  let loggedAction = false;
+
+  // Chỉ gửi tin NHẮC builder khi reviewer có thể nhận prompt; tránh gửi vào reviewer đang blocked hoặc hết quota.
+  if (builderMsg && builderMsg !== ctx.lastBuilderSent && state.reviewerPane && !reviewerCannotPrompt) {
+    const sent = await sendPromptWithSafeEnter(state.reviewerPane, builderMsg, `NHẮC ${task}:`, io);
+    if (sent.ok) {
+      ctx.lastBuilderSent = builderMsg;
+      ctx.builderReminded = true;
+      // Cập nhật mốc màn hình reviewer sau khi gửi tin, để lượt sau không nhầm chính tin NHẮC là hoạt động mới.
+      if (sent.postScreen !== null) ctx.prevReviewerFingerprint = screenFingerprint(sent.postScreen);
+      const enterNote = sent.pressedEnter ? ' (đã bấm Enter)' : '';
+      io.log(`[${stamp}] Đã nhắc reviewer${enterNote}: ${builderMsg}`);
+    } else {
+      promptFailed = true;
+      io.log(`[${stamp}] Không nhắc được reviewer: ${builderMsg}`);
+    }
+    loggedAction = true;
+  } else if (!builderMsg) {
+    ctx.lastBuilderSent = null;
+    ctx.builderReminded = false;
+  }
+
+  const slowTestActive = state.status === 'dang-review' && hasActiveSlowTest(state.exchangeDir);
+  const decision = reviewerStuckDecision(state, reviewer, {
+    at,
+    screen: reviewerScreen,
+    builder,
+    builderScreen,
+    slowTestActive,
+    builderReminded: wasRemindedBefore,
+    promptFailed,
+    alreadyNudged: ctx.reviewerNudgedKey !== null,
+  });
+
+  let reviewerAlerted = Boolean(decision);
+  if (decision) {
+    if (decision.action === 'nudge' && state.reviewerPane) {
+      const sent = await sendPromptWithSafeEnter(state.reviewerPane, decision.message, `NHẮC REVIEWER ${task}:`, io);
+      if (sent.ok) {
+        ctx.reviewerNudgedKey = decision.key;
+        // Ghi lại màn hình chứa tin NHẮC REVIEWER làm mốc mới, để lượt sau biết reviewer có thật sự in thêm hay không.
+        if (sent.postScreen !== null) ctx.prevReviewerFingerprint = screenFingerprint(sent.postScreen);
+        const enterNote = sent.pressedEnter ? ' (đã bấm Enter)' : '';
+        io.log(`[${stamp}] Đã nhắc nhẹ reviewer${enterNote}: ${decision.message}`);
+      } else {
+        // Nhắc nhẹ thất bại thì nâng cấp lên báo người dùng ngay.
+        const fallback = `Không gửi được tin nhắc nhẹ vào reviewer ${state.reviewerPane} ở trạng thái ${state.status}. Kiểm tra pane reviewer hoặc chạy /builder-loop ${task} tiếp.`;
+        if (fallback !== ctx.lastUserAlert) {
+          notifyUser(decision.title, fallback, io);
+          ctx.lastUserAlert = fallback;
+        }
+        io.log(`[${stamp}] [CẢNH BÁO REVIEWER] ${fallback}`);
+      }
+      loggedAction = true;
+    } else if (decision.message !== ctx.lastUserAlert) {
+      notifyUser(decision.title, decision.message, io);
+      ctx.lastUserAlert = decision.message;
+      io.log(`[${stamp}] [CẢNH BÁO REVIEWER] ${decision.message}`);
+      loggedAction = true;
+    }
+  } else if (!promptFailed) {
+    ctx.lastUserAlert = null;
+  }
+
+  if (!loggedAction) {
+    const bNote = builderScreen.kind ? `(${builderScreen.kind}${builderScreen.changed ? '+doi' : ''})` : '';
+    const rNote = reviewerScreen.kind ? `(${reviewerScreen.kind}${reviewerScreen.changed ? '+doi' : ''})` : '';
+    const tail = builderMsg || decision ? ' (đã cảnh báo, chờ phản hồi)' : '';
+    io.log(`[${stamp}] status=${state.status}, builder=${builder}${bNote}, reviewer=${reviewer}${rNote}${tail}`);
+  }
+
+  return { done: false, code: builderAlerted || reviewerAlerted ? 1 : 0 };
+}
+
 async function cmdWatch(repo, opts) {
   const everyMs = Math.max(1, Number(opts.every ?? 5)) * 60_000;
-  let lastSent = null;
-  let prevFingerprint = null;
+  const ctx = createWatchContext();
+  const io = defaultWatchIo();
   for (;;) {
-    const state = readState(repo, opts.task);
-    if (!state) {
-      console.error(`Chưa có file trạng thái của ${opts.task}.`);
-      return 1;
-    }
-    if (['xong', 'dung'].includes(state.status)) {
-      console.log(`${opts.task} đã ở trạng thái ${state.status}. Dừng theo dõi.`);
-      return 0;
-    }
-    const builder = state.builderPane ? agentStatus(state.builderPane) : 'mat';
-    const mtime = state.report && fs.existsSync(state.report) ? fs.statSync(state.report).mtimeMs : 0;
-    // Đọc màn hình builder để biết `idle` là đang chạy lệnh dài hay dừng thật.
-    const text = state.builderPane ? readScreen(state.builderPane) : null;
-    let screen = {};
-    if (text !== null) {
-      const fingerprint = screenFingerprint(text);
-      // Lần đầu chưa có mốc so sánh: coi là đang đổi, trừ khi chỉ kiểm một lần (--once).
-      const changed = prevFingerprint === null ? !opts.once : fingerprint !== prevFingerprint;
-      prevFingerprint = fingerprint;
-      screen = { ...classifyScreen(text), changed };
-    }
-    const msg = stuckMessage(state, builder, mtime, Date.now(), screen);
-    const stamp = new Date().toLocaleTimeString();
-    if (msg && msg !== lastSent && state.reviewerPane) {
-      const r = herdr(['agent', 'prompt', state.reviewerPane, msg]);
-      console.log(`[${stamp}] ${r.ok ? 'Đã nhắc reviewer' : 'Không nhắc được reviewer'}: ${msg}`);
-      lastSent = msg;
-    } else {
-      if (!msg) lastSent = null;
-      const screenNote = screen.kind ? `, man-hinh=${screen.kind}${screen.changed ? '+doi' : ''}` : '';
-      console.log(`[${stamp}] status=${state.status}, builder=${builder}${screenNote}${msg ? ' (đã nhắc, chờ reviewer)' : ''}`);
-    }
-    if (opts.once) return msg ? 1 : 0;
-    await new Promise((r) => setTimeout(r, everyMs));
+    const result = await watchTick(repo, opts.task, opts, ctx, io);
+    if (result.done || opts.once) return result.code;
+    await io.sleep(everyMs);
   }
 }
 
@@ -659,4 +929,15 @@ function isMain() {
 
 if (isMain()) process.exitCode = await main();
 
-export { breaker, classifyScreen, parseAgentStatus, screenFingerprint, stuckMessage };
+export {
+  breaker,
+  classifyScreen,
+  createWatchContext,
+  hasActiveSlowTest,
+  parseAgentStatus,
+  reviewerStuckDecision,
+  screenFingerprint,
+  shouldPressEnter,
+  stuckMessage,
+  watchTick,
+};
