@@ -8,3 +8,7 @@ node_modules/
 evals/results/
 evals/plugin/results/
 __pycache__/
+/CLAUDE.md
+/AGENTS.md
+/CLAUDE.local.md
+/AGENTS.local.md
