@@ -38,7 +38,7 @@ Kết quả là danh sách dòng `[LỖI]`, `[CẢNH BÁO]`, `[THÔNG TIN]` và 
 | 1 | có LỖI, builder phải sửa |
 | 2 | gọi sai lệnh hoặc hồ sơ hỏng, script chưa kiểm gì |
 
-Script không đổi file nào trong thư mục làm việc và không đổi danh sách stage của repo.
+Lệnh `start` và `check` không đổi file nào trong thư mục làm việc và không đổi danh sách stage của repo. Riêng lệnh `evidence` tạo thư mục bằng chứng và tự thêm nó vào `.gitignore` nếu thư mục nằm trong repo và chưa được Git bỏ qua.
 
 ### evidence: lấy thư mục bằng chứng
 
@@ -46,9 +46,9 @@ Script không đổi file nào trong thư mục làm việc và không đổi da
 node "<thư mục skill>/scripts/check-task.mjs" evidence --task CAT-05 --module catalog
 ```
 
-Kết quả mong đợi: một dòng đường dẫn, ví dụ `C:\Users\<tên>\builder-loop-evidence\pickory\catalog\CAT-05`. Lệnh tạo thư mục nếu chưa có, cùng hai thư mục con `picture/` (ảnh) và `video/` (video).
+Kết quả mong đợi: một dòng đường dẫn, ví dụ `<gốc repo>/.builder-loop-evidence/catalog/CAT-05`. Lệnh tạo thư mục nếu chưa có, cùng hai thư mục con `picture/` (ảnh) và `video/` (video), và tự thêm thư mục gốc bằng chứng vào `.gitignore` nếu nằm trong repo và chưa được Git bỏ qua.
 
-Đường dẫn có dạng `<gốc bằng chứng>/<module>/<task>/`. Gốc mặc định là `~/builder-loop-evidence/<tên repo>`. Chạy trong worktree thì `<tên repo>` vẫn là tên repo chính, nên ảnh của mọi nhánh nằm chung một chỗ.
+Đường dẫn có dạng `<gốc bằng chứng>/<module>/<task>/`. Gốc mặc định là `.builder-loop-evidence` (nằm trong gốc repo và được ẩn trong `.gitignore`). Nếu hồ sơ đặt `evidence.dir` chứa `{repo}` (ví dụ `~/builder-loop-evidence/{repo}`), `{repo}` lấy tên repo chính kể cả khi chạy trong worktree.
 
 ## Script kiểm gì
 
@@ -63,6 +63,8 @@ Kết quả mong đợi: một dòng đường dẫn, ví dụ `C:\Users\<tên>\
 | Tiêu chí đã tick bị bỏ tick, hoặc chưa tick tiêu chí nào | CẢNH BÁO | `criteria` |
 | Dòng mới khớp mẫu chữ cấm | LỖI | `bannedText` |
 | Lệnh kiểm chữ của repo báo lỗi | LỖI | `textCheck` |
+| Thư mục bằng chứng nằm trong repo nhưng chưa được ẩn trong `.gitignore` | LỖI | `evidence.dir` |
+| File bằng chứng đang nằm trong stage | LỖI | `evidence.dir` |
 | Báo cáo nhắc tới ảnh hoặc video không tồn tại | LỖI | `--report` |
 | Diff chạm giao diện mà báo cáo thiếu ảnh hoặc thiếu video (cần cả hai) | LỖI | `evidence.uiPaths` |
 | Báo cáo có bằng chứng nhưng chỉ có ảnh hoặc chỉ có video, diff không chạm giao diện | CẢNH BÁO | `--report` |
@@ -92,7 +94,7 @@ Mọi khóa đều tùy chọn. Khóa lạ (gõ sai tên) làm script dừng v�
   "bannedText": [
     { "pattern": "[\u2014\u2013]", "files": ["**/*.md"], "exclude": ["tests/**"], "message": "Dòng mới trong file .md có em dash hoặc en dash:" }
   ],
-  "evidence": { "uiPaths": ["apps/frontend/src/"], "dir": "~/builder-loop-evidence/{repo}" }
+  "evidence": { "uiPaths": ["apps/frontend/src/"], "dir": ".builder-loop-evidence" }
 }
 ```
 
@@ -108,7 +110,7 @@ Mọi khóa đều tùy chọn. Khóa lạ (gõ sai tên) làm script dừng v�
 | `textCheck` | lệnh kiểm chữ của repo. Script nối danh sách file đã đổi vào cuối lệnh. Viết dạng `{ "run": "<lệnh>", "files": ["<mẫu>"] }` để chỉ quét một số file | không có |
 | `bannedText` | các mẫu chữ cấm trong dòng mới, xem mục dưới | `[]` |
 | `evidence.uiPaths` | code giao diện. Diff chạm các đường dẫn này thì báo cáo phải có cả ảnh và video | không có |
-| `evidence.dir` | gốc thư mục bằng chứng. `{repo}` được thay bằng tên repo, `~` là thư mục home. Đường dẫn tương đối tính từ gốc repo | `~/builder-loop-evidence/{repo}` |
+| `evidence.dir` | gốc thư mục bằng chứng. Đường dẫn tương đối tính từ gốc repo (tự thêm vào `.gitignore` nếu chưa bị bỏ qua); `{repo}` được thay bằng tên repo, `~` là thư mục home | `.builder-loop-evidence` |
 
 ### Cách viết mẫu đường dẫn
 

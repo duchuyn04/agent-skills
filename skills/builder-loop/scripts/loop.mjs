@@ -22,7 +22,7 @@ import {
   changedFiles,
   loadProfile,
   matcher,
-  evidenceDir,
+  prepareEvidenceDir,
   PICTURE_SUBDIR,
   VIDEO_SUBDIR,
   MODULE_NAME,
@@ -378,9 +378,7 @@ function handoffText(repo, opts, state, cfg) {
   add(`- Không tách lệnh test ra nền bằng ${code('&')}, ${code('nohup')} hay ${code('Start-Process')} rồi kết thúc lượt: reviewer không nhận được tin xong và vòng lặp đứng yên.`, '');
 
   if (!opts['no-evidence']) {
-    const dir = evidenceDir(cfg, repo, opts.module, task);
-    fs.mkdirSync(path.join(dir, PICTURE_SUBDIR), { recursive: true });
-    fs.mkdirSync(path.join(dir, VIDEO_SUBDIR), { recursive: true });
+    const dir = prepareEvidenceDir(cfg, repo, opts.module, task);
     const guide = slash(path.join(SKILL_DIR, 'references', 'bang-chung.md'));
     const cursor = slash(path.join(SKILL_DIR, 'references', 'video-cursor.ts'));
     add('## Bằng chứng chạy thật', '');

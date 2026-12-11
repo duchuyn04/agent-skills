@@ -14,10 +14,10 @@ File này có hai phần. Reviewer đọc "Phần của reviewer". File giao vi�
    - Tên module viết thường, không dấu, nối bằng gạch nối, ví dụ `support-desk`, `calculator-ui`.
 2. Lấy thư mục bằng chứng bằng `node "<thư mục skill>/scripts/check-task.mjs" evidence --task <task> --module <module>`.
    - Lệnh in đường dẫn `<gốc bằng chứng>/<module>/<task>/` và tạo thư mục nếu chưa có. Lệnh cũng tạo hai thư mục con `picture/` cho ảnh và `video/` cho video.
-   - Gốc mặc định là `~/builder-loop-evidence/<tên repo>`. Thư mục này nằm ngoài repo nên ảnh không lẫn vào Git, và giữ lại được sau khi task xong. Hồ sơ đổi gốc bằng khóa `evidence.dir` trong mục `Kiểm tự động`.
+   - Gốc mặc định là `.builder-loop-evidence/` ngay trong gốc repo. Khi thư mục gốc bằng chứng nằm trong repo, lệnh tự thêm đường dẫn của nó vào `.gitignore` (nếu Git chưa bỏ qua) để ảnh và video không bị commit hay push lên Git. Hồ sơ đổi gốc bằng khóa `evidence.dir` trong mục `Kiểm tự động`.
    - Lệnh `loop.mjs handoff` tự gọi bước này và ghi đường dẫn đầy đủ của thư mục task, của `picture/` và của `video/` vào file giao việc. Chỉ chạy `evidence` bằng tay khi cần lấy lại đường dẫn, ví dụ ở task sửa lỗi giao diện.
 
-`check-task` báo lỗi khi báo cáo nhắc tới ảnh hoặc video không tồn tại, và khi diff chạm giao diện mà báo cáo thiếu ảnh hoặc thiếu video. Nó cảnh báo khi bằng chứng nằm ngoài thư mục của module và task, khi ảnh không ở `picture/` hoặc video không ở `video/`, khi thư mục có file báo cáo không nhắc tới, và khi báo cáo chỉ có một loại bằng chứng mà diff không chạm giao diện.
+`check-task` báo lỗi khi thư mục bằng chứng nằm trong repo nhưng chưa được ẩn trong `.gitignore`, khi có file bằng chứng bị stage, khi báo cáo nhắc tới ảnh hoặc video không tồn tại, và khi diff chạm giao diện mà báo cáo thiếu ảnh hoặc thiếu video. Nó cảnh báo khi bằng chứng nằm ngoài thư mục của module và task, khi ảnh không ở `picture/` hoặc video không ở `video/`, khi thư mục có file báo cáo không nhắc tới, và khi báo cáo chỉ có một loại bằng chứng mà diff không chạm giao diện.
 
 ## Phần của builder
 
@@ -38,7 +38,7 @@ Thư mục task, `picture/` và `video/` đã được tạo sẵn. Đường d�
 3. Đặt tên file dạng `<số thứ tự 2 chữ số>-<tên ngắn của màn hình hoặc bước>.<đuôi>`, viết thường, không dấu, nối bằng gạch nối. Mỗi thư mục con đánh số riêng, bắt đầu từ `01`. Ví dụ: `picture/01-form-trong.png`, `picture/02-bao-loi-email.png`, `video/01-luong-dang-nhap.webm`.
 4. Lượt sửa sau chụp lại thì ghi đè file cùng tên, để mỗi thư mục con chỉ còn bản mới nhất. Xóa ảnh và video không còn dùng.
 5. Sửa lỗi giao diện của màn hình đã có ảnh bằng chứng thì không tạo thư mục mới (ví dụ `FIX-xxx`).
-   - Tìm ảnh cũ của màn hình đó bằng `rg` trong gốc bằng chứng, rồi chụp lại đúng trạng thái của ảnh cũ, cùng tên file, trong `picture/` của task đã làm màn hình đó. Ghi đè ảnh cũ. Video cũ của màn hình đó cũng quay lại và ghi đè trong `video/`.
+   - Tìm ảnh cũ của màn hình đó bằng `rg --files --no-ignore --hidden` trong gốc bằng chứng (vì thư mục này ẩn trong `.gitignore`), rồi chụp lại đúng trạng thái của ảnh cũ, cùng tên file, trong `picture/` của task đã làm màn hình đó. Ghi đè ảnh cũ. Video cũ của màn hình đó cũng quay lại và ghi đè trong `video/`.
    - Trạng thái cần chụp chưa có ảnh thì thêm ảnh mới vào `picture/` của task đó, với số thứ tự kế tiếp. Luôn quay lại cả video của luồng chứa màn hình đó, vì lỗi sửa xong cần cả ảnh và video mới.
    - Chạy `check-task` với mã và module của task gốc để đường dẫn ảnh khớp. Báo cáo ghi rõ ảnh nào bị ghi đè.
 6. Báo cáo ghi đường dẫn đầy đủ của từng file, trong backtick, cạnh tiêu chí tương ứng.

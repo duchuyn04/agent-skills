@@ -15,12 +15,13 @@
 //   node check-task.mjs evidence --task <mã> --module <module>
 //       In đường dẫn thư mục bằng chứng <gốc>/<module>/<mã>/ và tạo thư mục nếu chưa có.
 //       Ảnh nằm trong thư mục con picture/, video nằm trong thư mục con video/. Lệnh tạo cả hai.
-//       Gốc mặc định là ~/builder-loop-evidence/<tên repo>, hồ sơ đổi bằng evidence.dir.
+//       Gốc mặc định là .builder-loop-evidence/ trong repo (tự thêm vào .gitignore nếu chưa có),
+//       hồ sơ đổi bằng evidence.dir.
 //
 // Tùy chọn khác: --profile <file hồ sơ>, --base <ref thay cho mốc start>,
 // --force (cho start ghi đè mốc đã có).
 // Mã thoát: 0 không có LỖI, 1 có LỖI, 2 sai cách dùng hoặc hồ sơ hỏng.
-// Script không đổi file nào trong thư mục làm việc và không đổi danh sách stage của repo.
+// Lệnh start và check không đổi file nào trong thư mục làm việc và không đổi danh sách stage của repo.
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -50,7 +51,7 @@ const MEDIA_EXT = /\.(png|jpe?g|webp|gif|webm|mp4|mov|zip)$/i;
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
 const VIDEO_EXT = /\.(webm|mp4|mov)$/i;
 const EVIDENCE_KEYS = new Set(['uiPaths', 'dir']);
-const DEFAULT_EVIDENCE_DIR = '~/builder-loop-evidence/{repo}';
+const DEFAULT_EVIDENCE_DIR = '.builder-loop-evidence';
 // Trong thư mục của task, ảnh và video mỗi loại một thư mục con để reviewer tìm nhanh.
 const PICTURE_SUBDIR = 'picture';
 const VIDEO_SUBDIR = 'video';
@@ -393,16 +394,51 @@ function mainRepoName(repo) {
   return path.basename(path.dirname(path.resolve(repo, common)));
 }
 
+function evidenceRoot(cfg, repo) {
+  const root = toNativePath((cfg.evidence?.dir ?? DEFAULT_EVIDENCE_DIR).replace('{repo}', mainRepoName(repo)));
+  return path.resolve(repo, root);
+}
+
 // Bằng chứng xếp theo <gốc>/<module>/<task>/ để ảnh của cùng module nằm cạnh nhau.
 function evidenceDir(cfg, repo, module, task) {
-  const root = toNativePath((cfg.evidence?.dir ?? DEFAULT_EVIDENCE_DIR).replace('{repo}', mainRepoName(repo)));
-  return path.join(path.resolve(repo, root), module, task);
+  return path.join(evidenceRoot(cfg, repo), module, task);
 }
 
 // path.relative trên Windows không phân biệt hoa thường, nên so được ổ C: và c:.
 function isInside(dir, file) {
   const rel = path.relative(dir, file);
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function repoRelPath(repo, target) {
+  return path.relative(repo, target).replace(/\\/g, '/').replace(/\/+$/, '');
+}
+
+function isIgnoredByGit(repo, targetDir) {
+  const rel = repoRelPath(repo, targetDir);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return false;
+  return git(repo, ['check-ignore', '-q', '--', `${rel}/.builder-loop-ignore-check`], { allowFail: true }).status === 0;
+}
+
+// Nếu thư mục bằng chứng nằm trong repo và chưa được Git bỏ qua, thêm vào .gitignore để không commit hay push nhầm.
+function ensureEvidenceIgnored(repo, rootDir) {
+  if (!isInside(repo, rootDir) || isIgnoredByGit(repo, rootDir)) return false;
+  const entry = `${repoRelPath(repo, rootDir)}/`;
+  const gitignorePath = path.join(repo, '.gitignore');
+  const existing = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf8') : '';
+  const prefix = existing && !existing.endsWith('\n') ? '\n' : '';
+  fs.writeFileSync(gitignorePath, `${existing}${prefix}${entry}\n`);
+  return true;
+}
+
+function prepareEvidenceDir(cfg, repo, module, task) {
+  const root = evidenceRoot(cfg, repo);
+  const dir = path.join(root, module, task);
+  // Tạo sẵn hai thư mục con để builder không phải tự đoán tên.
+  fs.mkdirSync(path.join(dir, PICTURE_SUBDIR), { recursive: true });
+  fs.mkdirSync(path.join(dir, VIDEO_SUBDIR), { recursive: true });
+  ensureEvidenceIgnored(repo, root);
+  return dir;
 }
 
 function listMedia(dir) {
@@ -413,7 +449,19 @@ function listMedia(dir) {
     .map((e) => path.join(e.parentPath ?? e.path, e.name));
 }
 
-function checkEvidence(f, cfg, repo, baseTime, changes, inScope, opts) {
+function checkEvidence(f, cfg, repo, baseTime, changes, staged, inScope, opts) {
+  const root = evidenceRoot(cfg, repo);
+  if (isInside(repo, root)) {
+    const stagedEvidence = staged.filter((file) => isInside(root, path.resolve(repo, file)));
+    if (stagedEvidence.length) {
+      f.error(`File bằng chứng đang nằm trong stage. Bỏ stage bằng \`git reset -q -- <đường dẫn>\`:${listing(stagedEvidence)}`);
+    }
+    if (fs.existsSync(root) && !isIgnoredByGit(repo, root)) {
+      const relRoot = repoRelPath(repo, root);
+      f.error(`Thư mục bằng chứng \`${relRoot}/\` nằm trong repo nhưng chưa được ẩn trong \`.gitignore\`. Thêm \`${relRoot}/\` vào \`.gitignore\` để không commit hay push lên Git.`);
+    }
+  }
+
   const uiPaths = cfg.evidence?.uiPaths ?? [];
   const isUi = matcher(uiPaths);
   const uiFiles = uiPaths.length ? changes.filter((c) => inScope(c.file) && isUi(c.file)).map((c) => c.file) : [];
@@ -520,10 +568,7 @@ function cmdStart(repo, opts) {
 
 function cmdEvidence(repo, opts) {
   const profile = loadProfile(path.resolve(repo, opts.profile ?? '.claude/builder-loop.md'));
-  const dir = evidenceDir(profile.config, repo, opts.module, opts.task);
-  // Tạo sẵn hai thư mục con để builder không phải tự đoán tên.
-  fs.mkdirSync(path.join(dir, PICTURE_SUBDIR), { recursive: true });
-  fs.mkdirSync(path.join(dir, VIDEO_SUBDIR), { recursive: true });
+  const dir = prepareEvidenceDir(profile.config, repo, opts.module, opts.task);
   console.log(dir);
   return 0;
 }
@@ -568,7 +613,7 @@ function cmdCheck(repo, opts) {
   checkCriteria(f, cfg, repo, baseCommit, changes);
   checkBannedText(f, cfg, repo, baseCommit, live);
   checkText(f, cfg, repo, live);
-  checkEvidence(f, cfg, repo, baseTime, changes, inScope, opts);
+  checkEvidence(f, cfg, repo, baseTime, changes, staged, inScope, opts);
   checkRepeated(f, profile.text);
 
   console.log(`check-task ${opts.task}\n`);
@@ -635,7 +680,10 @@ export {
   matcher,
   toNativePath,
   mainRepoName,
+  evidenceRoot,
   evidenceDir,
+  ensureEvidenceIgnored,
+  prepareEvidenceDir,
   PICTURE_SUBDIR,
   VIDEO_SUBDIR,
   MODULE_NAME,
