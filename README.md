@@ -1,42 +1,75 @@
-# agent-skills (bản tùy biến)
+# agent-skills
 
-Bộ quy trình làm việc cho AI coding agent, tách nhánh (fork) từ [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) bản 0.6.15. Bản này thêm quy tắc riêng: trả lời tiếng Việt, comment tiếng Việt, làm frontend và backend song song, và mỗi module có thư mục kế hoạch riêng.
-
-README gốc bằng tiếng Anh của tác giả nằm ở [README.upstream.md](README.upstream.md).
+Bộ quy trình làm việc (workflow) cho AI coding agent, hỗ trợ từ bước viết đặc tả đến khi phát hành. Bộ công cụ gồm 33 skill, 5 persona, 10 lệnh tắt, bộ quy tắc chung và các hook kiểm soát chất lượng.
 
 ## Tóm tắt
 
 AI coding agent là trợ lý lập trình chạy trong terminal hoặc editor, ví dụ Claude Code, Codex, Cursor, GitHub Copilot. Agent đọc code, sửa file và chạy lệnh thay bạn.
 
-Skill là một file hướng dẫn quy trình mà agent đọc trước khi làm việc. Ví dụ: skill `test-driven-development` bắt agent viết test trước rồi mới viết code. Giống một bảng quy trình dán trên tường xưởng: thợ mới hay thợ cũ đều làm theo cùng các bước.
+Skill là file hướng dẫn quy trình mà agent đọc trước khi làm việc. Ví dụ, skill `test-driven-development` yêu cầu agent viết test trước rồi mới viết code. Giống bảng quy trình trong xưởng, mọi phiên làm việc đều đi theo cùng các bước.
 
-Bộ này có 33 skill, 5 persona và 10 lệnh tắt như `/spec`, `/plan`, `/build`, `/a11y`. Persona là vai chuyên gia, ví dụ người review code, người kiểm bảo mật hay người kiểm khả năng tiếp cận (accessibility). Bạn cài một lần, sau đó agent tự chọn skill hợp với việc đang làm.
+Persona là vai chuyên gia độc lập, ví dụ người review code hoặc người kiểm bảo mật. Lệnh tắt là câu lệnh bắt đầu bằng dấu `/` như `/spec`, `/plan`, `/build` để gọi nhanh một chuỗi skill. Bạn cài một lần, sau đó agent tự nạp skill phù hợp với việc đang làm.
 
-## Khác gì so với bản gốc
+## Thành phần chính
 
-| Thay đổi | Agent sẽ làm gì | File chính |
+Bộ công cụ được tổ chức thành năm lớp phối hợp với nhau:
+
+| Thành phần | Vị trí | Vai trò |
 |---|---|---|
-| Quy tắc chung (house rules) | Trả lời tiếng Việt. Viết comment tiếng Việt giải thích lý do của từng bước. Không dùng dấu gạch dài. Nạp skill `humanizer` trước khi viết file `.md`. Chạy đủ bộ test chậm trước khi báo xong. Không ghi công AI trong commit | `references/house-rules.md` |
-| Frontend và backend làm song song | Viết hợp đồng API và dữ liệu mẫu trước. Frontend dựng giao diện bằng dữ liệu mẫu. Backend có test so response thật với dữ liệu mẫu. Hai bên gặp nhau ở bước E2E | `references/parallel-frontend-backend.md` |
-| Mỗi module một thư mục kế hoạch | Lưu kế hoạch ở `tasks/[module]/plan.md` và `tasks/[module]/todo.md`. Giữ mục lục ở `tasks/README.md` | `skills/planning-and-task-breakdown/SKILL.md` |
-| Không còn dấu gạch dài | Văn bản của mọi skill dùng dấu phẩy, dấu hai chấm hoặc ngoặc đơn | Toàn bộ repo |
-| Tên plugin và marketplace mới | Lệnh và skill mang tiền tố `duchuyn04-agent-skills:`, ví dụ `/duchuyn04-agent-skills:spec`. Không lẫn với bản gốc tên `agent-skills` | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` |
-| Skill `builder-loop` | Giao một task cho agent builder chạy ở pane Herdr khác, review từng lượt và yêu cầu sửa đến khi đạt. Script `check-task` tự kiểm đường dẫn cấm, tiêu chí bị viết lại, chữ cấm và ảnh bằng chứng ở mọi lượt | `skills/builder-loop/SKILL.md` |
-| Ba skill giữ code không rối | `codebase-design`, `domain-modeling` và `improve-codebase-architecture`: thiết kế module gọn, thống nhất tên gọi, rà soát kiến trúc code đang rối | `skills/codebase-design/SKILL.md` và hai skill cùng nhóm |
-| Hai skill Android Kotlin | `android-kotlin-engineering` (Jetpack Compose, ViewModel, Coroutines, Room, TalkBack, R8) và `android-device-verification` (kiểm tra runtime trên emulator/thiết bị qua Gradle, `adb`, `logcat`) | `skills/android-kotlin-engineering/SKILL.md`, `skills/android-device-verification/SKILL.md` |
-| Khung harness và hook cưỡng chế | `harness-bootstrap` khởi tạo `AGENTS.md`, `CONSTRAINTS.md`, `PROGRESS.md` và gắn hook `hooks/harness-guard.mjs` tự chặn lộ secret, xóa test, `--no-verify`, ghi công AI và dấu gạch dài | `skills/harness-bootstrap/SKILL.md`, `hooks/harness-guard.mjs` |
+| 33 skill | `skills/` | Hướng dẫn chi tiết theo từng giai đoạn phát triển phần mềm |
+| 5 persona | `agents/` | Vai chuyên gia review code, bảo mật, test, khả năng tiếp cận và hiệu năng web |
+| 10 lệnh tắt | `.claude/commands/` | Điểm vào nhanh cho từng bước trong quy trình |
+| Quy tắc và tham chiếu | `references/` | Luật làm việc chung, quy trình frontend/backend song song và các checklist |
+| Hook kiểm soát | `hooks/` | Script tự chặn lộ secret, xóa test, bỏ qua kiểm tra git và giữ chuẩn dự án |
 
-Khi repo bạn làm việc có `AGENTS.md` hoặc `CLAUDE.md` ghi luật khác, luật của repo đó được ưu tiên.
+### Danh mục skill theo giai đoạn
+
+- Lên ý tưởng và đặc tả: `interview-me`, `idea-refine`, `spec-driven-development`, `domain-modeling`, `source-driven-development`.
+- Lập kế hoạch và kiến trúc: `planning-and-task-breakdown`, `api-and-interface-design`, `codebase-design`, `improve-codebase-architecture`, `constraint-driven-development`.
+- Triển khai và kiểm thử: `incremental-implementation`, `test-driven-development`, `debugging-and-error-recovery`, `doubt-driven-development`, `browser-testing-with-devtools`.
+- Review và chất lượng: `code-review-and-quality`, `code-simplification`, `security-and-hardening`, `performance-optimization`, `accessibility-engineering`.
+- Giao diện web và Android: `frontend-ui-engineering`, `android-kotlin-engineering`, `android-device-verification`.
+- Vận hành và phát hành: `git-workflow-and-versioning`, `ci-cd-and-automation`, `observability-and-instrumentation`, `documentation-and-adrs`, `deprecation-and-migration`, `shipping-and-launch`.
+- Điều phối và khung dự án: `using-agent-skills`, `context-engineering`, `builder-loop`, `harness-bootstrap`.
+
+### Quy tắc chung và phối hợp
+
+Thư mục `references/` chứa các quy ước áp dụng xuyên suốt mọi skill:
+
+- `references/house-rules.md`: trả lời tiếng Việt, viết comment giải thích lý do của từng bước, giữ chuẩn viết tài liệu, chạy đủ bộ test chậm trước khi báo xong và không ghi công AI trong commit.
+- `references/parallel-frontend-backend.md`: viết hợp đồng API và dữ liệu mẫu trước để frontend và backend làm song song, rồi ghép ở bước E2E.
+- Các checklist chuyên sâu: `security-checklist.md`, `performance-checklist.md`, `accessibility-checklist.md`, `observability-checklist.md`, `testing-patterns.md` và `definition-of-done.md`.
+
+Kế hoạch triển khai theo từng module được lưu tại `tasks/[module]/plan.md` và `tasks/[module]/todo.md`, với mục lục đặt ở `tasks/README.md`.
+
+Khi dự án của bạn có `AGENTS.md` hoặc `CLAUDE.md` ghi quy định khác, quy định của dự án đó được ưu tiên.
+
+## Lệnh tắt
+
+| Lệnh | Việc làm |
+|---|---|
+| `/spec` | Viết đặc tả (spec) trước khi code |
+| `/plan` | Chia việc thành task nhỏ, lưu vào `tasks/[module]/` |
+| `/build` | Làm task kế tiếp. `/build auto` làm hết kế hoạch sau một lần duyệt. `/build <module>` chọn module |
+| `/test` | Viết test trước, sửa lỗi bằng test tái hiện lỗi |
+| `/review` | Review code theo 5 mặt: đúng, dễ đọc, kiến trúc, bảo mật, hiệu năng |
+| `/code-simplify` | Làm code gọn hơn mà không đổi hành vi |
+| `/ship` | Chạy checklist trước khi phát hành cùng các persona kiểm tra song song |
+| `/constraints` | Ghi lại ngưỡng chất lượng tối thiểu của dự án vào `CONSTRAINTS.md` |
+| `/webperf` | Kiểm hiệu năng web (Core Web Vitals) |
+| `/a11y` | Kiểm khả năng tiếp cận (accessibility theo WCAG 2.2 AA) |
+
+Xem chi tiết skill nào tự nạp và skill nào cần gọi tay tại [docs/skill-usage-guide.md](docs/skill-usage-guide.md).
 
 ## Trước khi cài
 
-Kiểm tra máy có đủ các công cụ sau:
+Kiểm tra máy đã cài đủ các công cụ sau:
 
-1. Cài [Git](https://git-scm.com/downloads). Chạy `git --version` để kiểm tra.
-2. Cài [Node.js](https://nodejs.org/) bản 18 trở lên, nếu bạn dùng cách cài bằng `npx`. Chạy `node --version` để kiểm tra.
-3. Cài agent bạn muốn dùng, theo hướng dẫn của hãng.
+1. Cài [Git](https://git-scm.com/downloads) và chạy `git --version` để kiểm tra.
+2. Cài [Node.js](https://nodejs.org/) bản 18 trở lên nếu bạn dùng lệnh `npx`, rồi chạy `node --version` để kiểm tra.
+3. Cài AI coding agent bạn muốn dùng theo hướng dẫn của hãng.
 
-Kết quả mong đợi: mỗi lệnh in ra số phiên bản. Lỗi `command not found` nghĩa là công cụ chưa cài hoặc chưa có trong `PATH`.
+Kết quả mong đợi: mỗi lệnh in ra số phiên bản. Lỗi `command not found` nghĩa là công cụ chưa cài hoặc chưa nằm trong `PATH`.
 
 ## Chọn cách cài
 
@@ -54,40 +87,25 @@ Kết quả mong đợi: mỗi lệnh in ra số phiên bản. Lỗi `command no
 | Windsurf | Dán vào file rules | Dán thêm luật chung |
 | Agent khác | `npx skills` | Không, cần chép thêm |
 
-Thư mục `references/` chứa luật chung và tài liệu làm song song. Skill trỏ tới thư mục này bằng đường dẫn `../../references/`. Cách cài chỉ chép `skills/` sẽ làm mất các luật đó. Mục "Chép thêm thư mục references" bên dưới hướng dẫn cách bù.
+Các skill trỏ tới thư mục `references/` bằng đường dẫn tương đối `../../references/`. Cách cài chỉ chép `skills/` sẽ thiếu luật chung. Làm thêm mục "Chép thêm thư mục references" bên dưới nếu bạn dùng các cách cài đó.
 
 ## Cài cho Claude Code
 
-Claude Code cài bộ này như một plugin, gồm skill, persona và lệnh tắt.
+Claude Code cài trọn bộ dưới dạng plugin, gồm skill, persona và lệnh tắt.
 
-Gỡ bản gốc trước nếu máy đã cài nó. Hai bản cùng tên skill sẽ làm agent chọn nhầm.
-
-1. Kiểm tra bản gốc có đang cài không:
-
-   ```
-   /plugin
-   ```
-
-2. Gỡ bản gốc nếu danh sách có `agent-skills@addy-agent-skills`:
-
-   ```
-   /plugin uninstall agent-skills@addy-agent-skills
-   /plugin marketplace remove addy-agent-skills
-   ```
-
-3. Thêm marketplace của bản này:
+1. Thêm marketplace:
 
    ```
    /plugin marketplace add duchuyn04/agent-skills
    ```
 
-4. Cài plugin:
+2. Cài plugin:
 
    ```
    /plugin install duchuyn04-agent-skills@duchuyn04-agent-skills
    ```
 
-5. Thoát Claude Code rồi mở lại.
+3. Thoát Claude Code rồi mở lại.
 
 Kết quả mong đợi: gõ `/` thấy các lệnh `/spec`, `/plan`, `/build`. Skill hiện với tên dạng `duchuyn04-agent-skills:spec-driven-development`.
 
@@ -99,21 +117,21 @@ Lỗi thường gặp:
   /plugin marketplace add https://github.com/duchuyn04/agent-skills.git
   ```
 
-  Lỗi vẫn còn thì chạy lệnh sau trong terminal, rồi cài lại:
+  Nếu vẫn lỗi, chạy lệnh sau trong terminal rồi cài lại:
 
-  ```bash
+  ```
   git config --global url."https://github.com/".insteadOf git@github.com:
   ```
 
-- Lệnh `/review` chạy lệnh có sẵn của Claude Code: gõ `/duchuyn04-agent-skills:review`.
+- Lệnh `/review` gọi lệnh mặc định của Claude Code: gõ `/duchuyn04-agent-skills:review`.
 
-Cập nhật lên bản mới nhất:
+Cập nhật plugin lên bản mới nhất:
 
 ```
 /plugin marketplace update duchuyn04-agent-skills
 ```
 
-Dùng bản trên máy, không qua GitHub (khi bạn đang sửa skill):
+Chạy trực tiếp từ thư mục trên máy (khi chỉnh sửa skill):
 
 ```bash
 git clone https://github.com/duchuyn04/agent-skills.git
@@ -122,17 +140,17 @@ claude --plugin-dir ./agent-skills
 
 ## Cài cho Codex CLI
 
-Cần Codex CLI bản 0.122 trở lên.
+Yêu cầu Codex CLI bản 0.122 trở lên.
 
 1. Thêm marketplace:
 
-   ```bash
+   ```
    codex plugin marketplace add duchuyn04/agent-skills
    ```
 
 2. Cài plugin:
 
-   ```bash
+   ```
    codex plugin add duchuyn04-agent-skills@duchuyn04-agent-skills
    ```
 
@@ -140,43 +158,43 @@ Cần Codex CLI bản 0.122 trở lên.
 
 Kết quả mong đợi: gõ `@spec-driven-development` trong khung chat thì Codex gợi ý skill đó.
 
-Lỗi thường gặp: lệnh `plugin marketplace` không tồn tại. Codex của bạn quá cũ. Cập nhật Codex, hoặc dùng lệnh cũ `codex marketplace add`.
+Lỗi thường gặp: lệnh `plugin marketplace` không tồn tại vì Codex quá cũ. Cập nhật Codex, hoặc dùng lệnh `codex marketplace add`.
 
-Không dán nội dung `using-agent-skills/SKILL.md` vào `AGENTS.md` của dự án. Codex đã tự chọn skill theo mô tả, nên dán thêm chỉ làm agent chọn skill hai lần.
+Không dán nội dung `using-agent-skills/SKILL.md` vào `AGENTS.md` của dự án. Codex tự chọn skill theo mô tả nên dán thêm sẽ gây chọn trùng.
 
 ## Cài cho GitHub Copilot CLI
 
 1. Thêm marketplace:
 
-   ```bash
+   ```
    copilot plugin marketplace add duchuyn04/agent-skills
    ```
 
 2. Cài plugin:
 
-   ```bash
+   ```
    copilot plugin install duchuyn04-agent-skills@duchuyn04-agent-skills
    ```
 
-3. Kiểm tra:
+3. Kiểm tra danh sách đã cài:
 
-   ```bash
+   ```
    copilot plugin list
    copilot skill list
    ```
 
-Kết quả mong đợi: `copilot plugin list` có dòng `duchuyn04-agent-skills@duchuyn04-agent-skills`, và `copilot skill list` có các skill như `spec-driven-development`.
+Kết quả mong đợi: `copilot plugin list` có `duchuyn04-agent-skills@duchuyn04-agent-skills`, và `copilot skill list` liệt kê các skill như `spec-driven-development`.
 
 Lỗi thường gặp:
 
-- Lệnh cài báo không tìm thấy `duchuyn04-agent-skills@duchuyn04-agent-skills`: chạy bước 1 trước. Tên này chỉ có sau khi thêm marketplace.
-- Gõ `/spec` hay `/build` không có: Copilot CLI không nhận lệnh tắt của plugin. Gọi skill bằng tên, ví dụ "dùng skill spec-driven-development".
+- Lệnh cài báo không tìm thấy plugin: chạy bước 1 trước để đăng ký marketplace.
+- Gõ `/spec` hoặc `/build` không có phản hồi: Copilot CLI không nhận lệnh tắt của plugin. Gọi skill bằng tên, ví dụ "dùng skill spec-driven-development".
 
 ## Cài cho Antigravity CLI
 
 1. Cài plugin từ GitHub:
 
-   ```bash
+   ```
    agy plugin install https://github.com/duchuyn04/agent-skills.git
    ```
 
@@ -184,23 +202,23 @@ Lỗi thường gặp:
 
 Kết quả mong đợi: agent gọi được skill theo tên có tiền tố, ví dụ `duchuyn04-agent-skills:spec-driven-development`.
 
-Một số bản Antigravity báo đã chuyển các lệnh tắt nhưng không hiện chúng. Khi đó gọi thẳng skill theo tên, thay cho lệnh tắt.
+Khi một số phiên bản không hiện lệnh tắt, gọi thẳng skill theo tên trong câu yêu cầu.
 
 ## Cài cho Gemini CLI
 
 1. Cài các skill:
 
-   ```bash
+   ```
    gemini skills install https://github.com/duchuyn04/agent-skills.git --path skills
    ```
 
 2. Mở Gemini CLI và gõ `/skills list`.
 
-Kết quả mong đợi: danh sách có 29 skill như `spec-driven-development`, `test-driven-development`.
+Kết quả mong đợi: danh sách hiển thị 33 skill như `spec-driven-development`, `test-driven-development`.
 
-Lệnh này chỉ chép thư mục `skills/`. Làm thêm mục "Chép thêm thư mục references" với thư mục cài mà lệnh in ra.
+Lệnh này chỉ chép thư mục `skills/`. Làm thêm mục "Chép thêm thư mục references" với đường dẫn mà lệnh vừa in ra.
 
-Chỉ cài cho một dự án:
+Cài riêng cho một dự án:
 
 ```bash
 git clone https://github.com/duchuyn04/agent-skills.git
@@ -213,29 +231,29 @@ Cursor đọc skill trong thư mục `.cursor/skills/` của dự án.
 
 1. Tải repo về một chỗ cố định trên máy:
 
-   ```bash
+   ```
    git clone https://github.com/duchuyn04/agent-skills.git ~/agent-skills
    ```
 
 2. Mở terminal ở thư mục gốc của dự án.
 3. Chép các skill:
 
-   ```bash
+   ```
    mkdir -p .cursor/skills
    cp -r ~/agent-skills/skills/. .cursor/skills/
    ```
 
 4. Chép thư mục `references/` nằm cạnh thư mục `skills/`:
 
-   ```bash
+   ```
    cp -r ~/agent-skills/references .cursor/references
    ```
 
 5. Mở lại dự án trong Cursor.
 
-Kết quả mong đợi: dự án có `.cursor/skills/spec-driven-development/SKILL.md` và `.cursor/references/house-rules.md`. Nhờ một việc như "thêm tính năng, viết test trước" thì agent mở skill `test-driven-development`.
+Kết quả mong đợi: dự án có `.cursor/skills/spec-driven-development/SKILL.md` và `.cursor/references/house-rules.md`. Khi nhờ "thêm tính năng, viết test trước", agent mở skill `test-driven-development`.
 
-Dùng PowerShell trên Windows thì thay bước 3 và 4 bằng:
+Trên Windows PowerShell, thay bước 3 và 4 bằng:
 
 ```powershell
 New-Item -ItemType Directory -Force .cursor/skills
@@ -243,25 +261,25 @@ Copy-Item -Recurse -Force $HOME/agent-skills/skills/* .cursor/skills/
 Copy-Item -Recurse -Force $HOME/agent-skills/references .cursor/references
 ```
 
-Không dán toàn bộ skill vào `.cursor/rules/`. Rules luôn được nạp, nên dán skill vào đó làm tốn ngữ cảnh ở mọi lượt chat.
+Không dán toàn bộ skill vào `.cursor/rules/`. Rules luôn được nạp nên sẽ làm tốn ngữ cảnh ở mọi lượt chat.
 
 ## Cài cho VS Code với GitHub Copilot
 
-Copilot Chat đọc skill trong `.github/skills/` của dự án.
+Copilot Chat đọc skill trong thư mục `.github/skills/` của dự án.
 
 1. Tải repo về máy như bước 1 của Cursor.
 2. Mở terminal ở thư mục gốc của dự án.
 3. Chép các skill và thư mục `references/`:
 
-   ```bash
+   ```
    mkdir -p .github/skills
    cp -r ~/agent-skills/skills/. .github/skills/
    cp -r ~/agent-skills/references .github/references
    ```
 
-4. Chép các persona nếu muốn dùng người review và người kiểm test:
+4. Chép thêm persona nếu muốn dùng vai review và kiểm thử:
 
-   ```bash
+   ```
    mkdir -p .github/agents
    cp ~/agent-skills/agents/code-reviewer.md .github/agents/code-reviewer.agent.md
    cp ~/agent-skills/agents/test-engineer.md .github/agents/test-engineer.agent.md
@@ -272,11 +290,11 @@ Copilot Chat đọc skill trong `.github/skills/` của dự án.
 
 Kết quả mong đợi: menu liệt kê các skill vừa chép.
 
-Lỗi thường gặp: skill không hiện. Kiểm tra mỗi skill nằm ở `.github/skills/<tên-skill>/SKILL.md`, không lồng thêm một cấp thư mục.
+Lỗi thường gặp: skill không hiện. Kiểm tra mỗi skill nằm đúng tại `.github/skills/<tên-skill>/SKILL.md`, không lồng thêm một cấp thư mục.
 
 ## Cài cho OpenCode
 
-Cách nhanh nhất dùng `npx skills`, công cụ cài skill cho nhiều agent:
+Cách nhanh nhất là dùng `npx skills`:
 
 ```bash
 npx skills add duchuyn04/agent-skills
@@ -284,7 +302,7 @@ npx skills add duchuyn04/agent-skills
 
 Lệnh hỏi bạn chọn skill và chọn agent. Sau đó làm thêm mục "Chép thêm thư mục references" với thư mục mà lệnh in ra.
 
-Cách chép tay, ở thư mục gốc của dự án:
+Hoặc chép tay ở thư mục gốc của dự án:
 
 ```bash
 mkdir -p .opencode/skills
@@ -292,30 +310,28 @@ cp -r ~/agent-skills/skills/. .opencode/skills/
 cp -r ~/agent-skills/references .opencode/references
 ```
 
-Kết quả mong đợi: OpenCode tìm thấy skill trong `.opencode/skills/`. OpenCode cũng đọc `.claude/skills/` và `.agents/skills/`.
+Kết quả mong đợi: OpenCode nhận diện skill trong `.opencode/skills/`. OpenCode cũng đọc `.claude/skills/` và `.agents/skills/`.
 
 ## Cài cho Command Code
 
-1. Cài cho dự án hiện tại:
+1. Cài cho dự án hiện tại (thêm `--global` nếu muốn cài cho mọi dự án):
 
-   ```bash
+   ```
    cmd skills add duchuyn04/agent-skills
    ```
 
-   Cài cho mọi dự án thì thêm `--global`.
-
 2. Làm thêm mục "Chép thêm thư mục references" với thư mục `.commandcode/skills/` (hoặc `~/.commandcode/skills/` khi cài `--global`).
 
-Kết quả mong đợi: menu lệnh trong Command Code có `/spec-driven-development`.
+Kết quả mong đợi: menu lệnh trong Command Code hiển thị `/spec-driven-development`.
 
 ## Cài cho Windsurf
 
-Windsurf đọc luật trong file `.windsurfrules` ở gốc dự án. File này luôn được nạp, nên chỉ dán vài skill hay dùng nhất.
+Windsurf đọc luật trong file `.windsurfrules` ở gốc dự án. File này luôn được nạp nên chỉ ghép luật chung và vài skill hay dùng.
 
 1. Mở terminal ở thư mục gốc của dự án.
-2. Tạo file rules từ luật chung và hai skill hay dùng:
+2. Ghép luật chung và hai skill cốt lõi vào `.windsurfrules`:
 
-   ```bash
+   ```
    cat ~/agent-skills/references/house-rules.md > .windsurfrules
    printf '\n---\n\n' >> .windsurfrules
    cat ~/agent-skills/skills/test-driven-development/SKILL.md >> .windsurfrules
@@ -327,7 +343,7 @@ Kết quả mong đợi: agent của Windsurf trả lời tiếng Việt và vi�
 
 ## Cài cho agent khác
 
-Công cụ `npx skills` hỗ trợ hơn 70 agent, trong đó có Cline:
+Công cụ `npx skills` hỗ trợ hơn 70 agent, bao gồm Cline:
 
 ```bash
 npx skills add duchuyn04/agent-skills
@@ -335,84 +351,74 @@ npx skills add duchuyn04/agent-skills --list
 npx skills add duchuyn04/agent-skills --skill spec-driven-development
 ```
 
-Lệnh thứ hai liệt kê skill mà không cài. Lệnh thứ ba chỉ cài một skill.
+Lệnh thứ hai liệt kê danh sách skill mà không cài. Lệnh thứ ba chỉ cài một skill cụ thể.
 
 Sau khi cài, làm thêm mục "Chép thêm thư mục references".
 
 ## Chép thêm thư mục references
 
-Skill tìm luật chung ở `../../references/`, tính từ file `SKILL.md`. Vì vậy thư mục `references/` phải nằm cạnh thư mục chứa các skill.
+Skill tìm luật chung ở `../../references/` tính từ file `SKILL.md`. Do đó thư mục `references/` cần nằm ngang cấp với thư mục chứa các skill.
 
-Ví dụ: skill nằm ở `.claude/skills/spec-driven-development/SKILL.md`. Khi đó `references/` phải nằm ở `.claude/references/`.
+Ví dụ: nếu skill nằm ở `.claude/skills/spec-driven-development/SKILL.md`, thư mục `references/` phải nằm ở `.claude/references/`.
 
-1. Tìm thư mục chứa các skill. Lệnh cài thường in đường dẫn này.
+1. Xác định đường dẫn thư mục chứa các skill mà lệnh cài đã in ra.
 2. Tải repo về máy nếu chưa có:
 
-   ```bash
+   ```
    git clone https://github.com/duchuyn04/agent-skills.git ~/agent-skills
    ```
 
-3. Chép `references/` vào thư mục cha của thư mục skill. Thay `<thư-mục-skill>` bằng đường dẫn ở bước 1:
+3. Chép `references/` vào thư mục cha của thư mục skill (thay `<thư-mục-skill>` bằng đường dẫn ở bước 1):
 
-   ```bash
+   ```
    cp -r ~/agent-skills/references "<thư-mục-skill>/../references"
    ```
 
 Kết quả mong đợi: file `<thư-mục-skill>/../references/house-rules.md` tồn tại.
 
-## Dùng thử sau khi cài
+## Cách dùng nhanh
 
-Thử với một dự án bất kỳ:
+### Quy trình chuẩn cho một tính năng
 
-1. Gõ `/spec` rồi mô tả một tính năng nhỏ. Agent hỏi lại yêu cầu và viết spec có mục "Tóm tắt" bằng lời thường ở đầu.
+1. Gõ `/spec` rồi mô tả tính năng. Agent hỏi làm rõ yêu cầu và viết spec có mục `Tóm tắt` ở đầu.
 2. Duyệt spec, rồi gõ `/plan`. Agent tạo `tasks/<tên-module>/plan.md`, `tasks/<tên-module>/todo.md` và cập nhật `tasks/README.md`.
-3. Gõ `/build`. Agent làm task đầu tiên: viết test trước, rồi viết code có comment tiếng Việt.
+3. Gõ `/build`. Agent thực hiện task đầu tiên: viết test trước, rồi viết code kèm comment tiếng Việt.
 
-Agent không có lệnh tắt thì gõ yêu cầu bằng lời. Ví dụ: "dùng skill planning-and-task-breakdown để lập kế hoạch cho module thanh toán".
+Với agent không hỗ trợ lệnh tắt, gọi skill bằng lời. Ví dụ: "dùng skill planning-and-task-breakdown để lập kế hoạch cho module thanh toán".
 
-## Dùng builder-loop
+### Giao task qua builder-loop
 
-Skill `builder-loop` chia một task cho hai agent. Builder là agent viết code, chạy trong một pane khác của Herdr. Phiên bạn đang chat làm reviewer: giao việc, review từng lượt và yêu cầu sửa đến khi task đạt. Herdr là terminal chia nhiều pane, mỗi pane chạy một agent, và các agent nhắn tin cho nhau được.
+Skill `builder-loop` tách một task cho hai agent phối hợp trong Herdr (terminal chia nhiều pane). Agent ở pane phụ đóng vai builder viết code, còn phiên bạn đang chat làm reviewer kiểm tra từng lượt đến khi đạt.
 
-1. Mở phiên agent bên trong Herdr. Mở sẵn một pane agent rảnh để làm builder, hoặc để skill tự mở.
-2. Tạo file hồ sơ `.claude/builder-loop.md` ở gốc repo. File này ghi luật riêng của repo: lệnh test, đường dẫn cấm, phạm vi commit. Chưa có file thì ở lần chạy đầu, skill tự dò, hỏi bạn phần còn thiếu và đề nghị lưu lại.
+1. Mở phiên agent bên trong Herdr và mở sẵn một pane rảnh làm builder (hoặc để skill tự mở).
+2. Tạo file hồ sơ `.claude/builder-loop.md` ở gốc repo ghi lệnh test, đường dẫn cấm và phạm vi commit. Nếu chưa có, skill tự dò ở lần chạy đầu và hỏi phần còn thiếu.
 3. Gõ `/duchuyn04-agent-skills:builder-loop <mã task>`, hoặc nói "giao task <mã task> cho builder".
 
-Kết quả mong đợi: builder bắt đầu làm ở pane bên cạnh. Sau mỗi lượt, reviewer báo ngắn các lỗi tìm được. Khi task đạt, reviewer dừng và chờ bạn báo "ok". Thêm `commit` hoặc `commit và push` sau mã task để reviewer làm việc đó sau khi bạn báo "ok".
+Kết quả mong đợi: builder bắt đầu làm ở pane bên cạnh và reviewer gửi danh sách lỗi sau mỗi lượt. Khi task đạt, reviewer dừng chờ bạn báo "ok". Thêm `commit` hoặc `commit và push` sau mã task để reviewer thực hiện sau khi bạn xác nhận.
 
-Cách dùng khác:
+Các cách chạy khác:
 
-- Giao nhiều task một lần: `/duchuyn04-agent-skills:builder-loop CAT-05 CAT-06 CAT-07 commit`. Reviewer làm lần lượt từng task. Mỗi task vẫn dừng chờ bạn báo "ok" rồi mới sang task sau.
-- Làm tiếp task đang dở sau `/clear` hoặc khi mở phiên mới: `/duchuyn04-agent-skills:builder-loop CAT-05 tiếp`. Reviewer đọc file trạng thái và làm tiếp từ đúng bước đang dừng.
-- Xem thống kê các task đã chạy: `node skills/builder-loop/scripts/loop.mjs stats`. Kết quả là bảng số lượt review, số lỗi theo lượt và thời gian của từng task.
+- Giao nhiều task nối tiếp: `/duchuyn04-agent-skills:builder-loop CAT-05 CAT-06 CAT-07 commit`.
+- Tiếp tục task đang dở ở phiên mới: `/duchuyn04-agent-skills:builder-loop CAT-05 tiếp`.
+- Xem thống kê các task đã chạy: `node skills/builder-loop/scripts/loop.mjs stats`.
 
 Lỗi thường gặp:
 
-- Reviewer báo phiên không chạy trong Herdr: mở agent từ bên trong Herdr rồi gõ lại lệnh.
-- Reviewer dừng và báo cầu dao đã ngắt: builder sửa một lỗi qua 3 lượt vẫn chưa xong, hoặc số lỗi không giảm. Đọc lý do reviewer gửi rồi chọn cách đi tiếp. Muốn cho chạy tiếp mà không bị hỏi lại thì nói "chạy tiếp, tắt cầu dao".
-- Script `check-task` thoát với mã 2: khối JSON trong mục `## Kiểm tự động` của hồ sơ sai cú pháp. Cách viết nằm ở `skills/builder-loop/references/kiem-tu-dong.md`.
+- Reviewer báo phiên không chạy trong Herdr: mở lại agent từ bên trong Herdr.
+- Reviewer dừng và báo cầu dao đã ngắt: cùng một lỗi lặp qua 3 lượt hoặc số lỗi không giảm. Đọc lý do rồi chọn hướng sửa, hoặc nói "chạy tiếp, tắt cầu dao".
+- Script `check-task` thoát với mã 2: khối JSON trong mục `## Kiểm tự động` của hồ sơ sai cú pháp. Xem mẫu tại `skills/builder-loop/references/kiem-tu-dong.md`.
 
-## Dùng ba skill kiến trúc
+### Khởi tạo khung làm việc cho dự án mới
 
-Ba skill này giúp code không rối thành spaghetti, tức nhiều file nhỏ gọi chéo nhau nên sửa một chỗ phải đụng cả chục file.
+Gọi skill `harness-bootstrap` để tạo bộ file chuẩn `AGENTS.md`, `CONSTRAINTS.md`, `PROGRESS.md` cùng hook bảo vệ `hooks/harness-guard.mjs` cho dự án Kotlin Android, TypeScript, Python hoặc Go.
 
-| Skill | Dùng khi |
-|---|---|
-| `improve-codebase-architecture` | Code đã rối, cần biết nên sửa chỗ nào trước. Agent xuất báo cáo HTML ở thư mục tạm |
-| `codebase-design` | Thiết kế module mới, hoặc kiểm tra một thiết kế trước khi code |
-| `domain-modeling` | Một khái niệm bị gọi bằng nhiều tên. Agent chốt tên và ghi vào `GLOSSARY.md` |
+### Áp dụng luật chung ở mọi lượt chat
 
-Cách dùng: nhờ agent bằng lời, ví dụ "review kiến trúc thư mục `src/checkout`". Agent chưa đề xuất thiết kế cho tới khi bạn chọn một ứng viên trong báo cáo.
-
-## Áp dụng luật chung ở mọi lượt chat
-
-Agent chỉ nạp một skill khi việc đang làm khớp với mô tả của skill đó. Câu hỏi ngắn có thể không khớp skill nào. Khi đó agent không đọc luật chung, ví dụ luật trả lời tiếng Việt.
-
-Để luật chung luôn có hiệu lực trong một dự án:
+Agent chỉ nạp skill khi yêu cầu khớp với mô tả của skill. Câu hỏi ngắn có thể không kích hoạt skill nào nên agent chưa đọc luật chung.
 
 1. Chép file luật vào dự án:
 
-   ```bash
+   ```
    mkdir -p docs
    cp ~/agent-skills/references/house-rules.md docs/agent-house-rules.md
    ```
@@ -425,59 +431,13 @@ Agent chỉ nạp một skill khi việc đang làm khớp với mô tả của 
 
 3. Mở phiên agent mới.
 
-Kết quả mong đợi: agent trả lời tiếng Việt ngay từ câu đầu, kể cả khi chưa dùng skill nào.
+Kết quả mong đợi: agent trả lời tiếng Việt ngay từ lượt đầu, kể cả khi chưa gọi skill nào.
 
-Muốn áp dụng cho mọi dự án trên máy thì thêm dòng ở bước 2 vào file luật toàn cục của agent. Với Claude Code, file đó là `~/.claude/CLAUDE.md`. Ghi đường dẫn tuyệt đối tới file luật.
-
-## Lệnh tắt
-
-| Lệnh | Việc làm |
-|---|---|
-| `/spec` | Viết spec trước khi code |
-| `/plan` | Chia việc thành task nhỏ, lưu vào `tasks/[module]/` |
-| `/build` | Làm task kế tiếp. `/build auto` làm hết kế hoạch sau một lần duyệt. `/build <module>` chọn module |
-| `/test` | Viết test trước, sửa lỗi bằng test tái hiện lỗi |
-| `/review` | Review code theo 5 mặt: đúng, dễ đọc, kiến trúc, bảo mật, hiệu năng |
-| `/code-simplify` | Làm code gọn hơn mà không đổi hành vi |
-| `/ship` | Chạy checklist trước khi phát hành |
-| `/constraints` | Ghi lại ngưỡng chất lượng của dự án |
-| `/webperf` | Kiểm hiệu năng web |
-| `/a11y` | Kiểm khả năng tiếp cận (accessibility WCAG 2.2 AA) |
-
-Skill nào tự nạp trong quy trình, skill nào phải gọi tay: xem [docs/skill-usage-guide.md](docs/skill-usage-guide.md).
-
-Mô tả 26 skill gốc nằm ở [README.upstream.md](README.upstream.md). Bảy skill còn lại chỉ có ở bản này: `builder-loop` (xem mục "Dùng builder-loop"), ba skill kiến trúc (xem mục "Dùng ba skill kiến trúc"), hai skill Android Kotlin (`android-kotlin-engineering`, `android-device-verification`) và `harness-bootstrap`.
-
-## Lấy bản mới từ tác giả gốc
-
-Bản này không tự cập nhật theo repo gốc. Người duy trì gộp thủ công:
-
-1. Thêm repo gốc làm nguồn phụ (chỉ làm một lần):
-
-   ```bash
-   git remote add upstream https://github.com/addyosmani/agent-skills.git
-   ```
-
-2. Tải thay đổi mới:
-
-   ```bash
-   git fetch upstream
-   ```
-
-3. Gộp vào nhánh chính:
-
-   ```bash
-   git merge upstream/main
-   ```
-
-4. Sửa các chỗ xung đột. Giữ quy tắc của bản này: không dấu gạch dài, đường dẫn `tasks/[module]/`, tên marketplace `duchuyn04-agent-skills`.
-5. Chạy bộ kiểm ở mục dưới.
-
-Xung đột sẽ nhiều ở lần gộp đầu. Bản này đã đổi dấu câu ở gần 100 file.
+Để áp dụng cho mọi dự án trên máy, thêm dòng ở bước 2 vào file luật toàn cục của agent (ví dụ `~/.claude/CLAUDE.md` với Claude Code) kèm đường dẫn tuyệt đối tới file luật.
 
 ## Kiểm tra trước khi đẩy thay đổi
 
-Chạy các validator ở gốc repo:
+Chạy toàn bộ validator ở thư mục gốc của repo:
 
 ```bash
 node scripts/validate-skills.js
@@ -488,10 +448,10 @@ node scripts/validate-versions.js
 node scripts/run-evals.js --min-rank1 95
 ```
 
-Kết quả mong đợi: mỗi lệnh kết thúc bằng `PASSED`.
+Kết quả mong đợi: mỗi lệnh kết thúc với `PASSED`.
 
-Lỗi `require is not defined in ES module scope`: một thư mục cha có `package.json` khai báo `"type": "module"`. Tạo tạm file `package.json` ở gốc repo với nội dung `{"type":"commonjs"}`, chạy lại, rồi xóa file đó.
+Lỗi thường gặp: nếu gặp `require is not defined in ES module scope`, một thư mục cha đang có `package.json` khai báo `"type": "module"`. Tạo tạm file `package.json` ở gốc repo chứa `{"type":"commonjs"}`, chạy lại lệnh rồi xóa file tạm đó.
 
 ## Giấy phép
 
-MIT, giống bản gốc. Bản quyền nội dung gốc thuộc Addy Osmani. Xem [LICENSE](LICENSE).
+MIT. Xem [LICENSE](LICENSE).
