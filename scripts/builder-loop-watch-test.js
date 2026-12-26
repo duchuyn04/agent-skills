@@ -69,11 +69,74 @@ test('hasActiveSlowTest returns false when every *-start.txt has a matching *-ex
   assert.equal(loopMod.hasActiveSlowTest(path.join(dir, 'missing-dir')), false);
 });
 
+// ---------- screenFingerprint ----------
+
+test('screenFingerprint strips status footer even when it sits above a shortcut line (Codex layout)', () => {
+  const tick1 = [
+    'Done writing report at 9:40:52 AM.',
+    'GPT-6.1 Terra (Medium)  $--  ctx 18%  5h 22% reset 4h12m  7d 9% reset 6d23h',
+    '← for agents · ? for shortcuts',
+    '',
+  ].join('\n');
+  const tick2 = [
+    'Done writing report at 9:40:52 AM.',
+    'GPT-6.1 Terra (Medium)  $--  ctx 18%  5h 22% reset 4h07m  7d 9% reset 6d23h',
+    '← for agents · ? for shortcuts',
+    '',
+  ].join('\n');
+
+  assert.equal(loopMod.screenFingerprint(tick1), loopMod.screenFingerprint(tick2));
+  assert.doesNotMatch(loopMod.screenFingerprint(tick1), /reset 4h12m/);
+});
+
+test('screenFingerprint strips wrapped multi-line status footers and single-line status footers', () => {
+  const wrapped1 = [
+    'All checks passed.',
+    'GPT-6.1 Terra (Medium)  $--  ctx ████░░ 42%',
+    '5h 22% reset 4h12m  7d 9% reset 6d23h',
+    '← for agents · ? for shortcuts',
+  ].join('\n');
+  const wrapped2 = [
+    'All checks passed.',
+    'GPT-6.1 Terra (Medium)  $--  ctx ████░░ 42%',
+    '5h 22% reset 4h07m  7d 9% reset 6d23h',
+    '← for agents · ? for shortcuts',
+  ].join('\n');
+  assert.equal(loopMod.screenFingerprint(wrapped1), loopMod.screenFingerprint(wrapped2));
+
+  const single1 = 'Done.\nOpus 4.6 | ctx 42% | 5h 12% | 7d 5%\n';
+  const single2 = 'Done.\nOpus 4.6 | ctx 43% | 5h 13% | 7d 5%\n';
+  assert.equal(loopMod.screenFingerprint(single1), 'Done.');
+  assert.equal(loopMod.screenFingerprint(single1), loopMod.screenFingerprint(single2));
+});
+
+test('screenFingerprint preserves real output mentioning ctx and preserves quota error lines', () => {
+  const prose1 = 'Updated ctx handler for auth\n← for agents · ? for shortcuts\n';
+  const prose2 = 'Updated ctx handler for billing\n← for agents · ? for shortcuts\n';
+  assert.notEqual(loopMod.screenFingerprint(prose1), loopMod.screenFingerprint(prose2));
+
+  const quotaScreen = [
+    'Rate limit exceeded, resets in 5m',
+    'GPT-6.1 Terra (Medium)  $--  ctx 18%  5h 100% reset 4h07m',
+    '← for agents · ? for shortcuts',
+  ].join('\n');
+  assert.equal(loopMod.classifyScreen(quotaScreen).kind, 'quota');
+});
+
 // ---------- shouldPressEnter ----------
 
 test('shouldPressEnter returns true only when the sent prefix sits at the bottom and agent is not busy', () => {
   const stuckScreen = 'Some output\n> NHẮC CAT-05: builder đã dừng\n';
   assert.equal(loopMod.shouldPressEnter(stuckScreen, 'NHẮC CAT-05:', 'idle'), true);
+
+  // Vẫn nhận đúng tiền tố khi bên dưới ô nhập có 2 dòng chân trang Codex.
+  const codexStuckScreen = [
+    'Some output',
+    '> NHẮC CAT-05: builder đã dừng',
+    'GPT-6.1 Terra (Medium)  $--  ctx 18%  5h 22% reset 4h07m  7d 9% reset 6d23h',
+    '← for agents · ? for shortcuts',
+  ].join('\n');
+  assert.equal(loopMod.shouldPressEnter(codexStuckScreen, 'NHẮC CAT-05:', 'idle'), true);
 
   // Không bấm Enter khi agent đang chạy hoặc màn hình có spinner.
   assert.equal(loopMod.shouldPressEnter(stuckScreen, 'NHẮC CAT-05:', 'working'), false);
@@ -529,4 +592,70 @@ test('watchTick resets nudge state when reviewer recovers and nudges again on a 
   await loopMod.watchTick(repo, 'CAT-05', { once: false }, ctx, io);
   assert.equal(calls.filter((c) => c[0] === 'agent' && c[1] === 'prompt').length, 2);
   assert.equal(calls.filter((c) => c[0] === 'notification' && c[1] === 'show').length, 0);
+});
+
+test('watchTick detects idle Codex builder whose only screen change is the reset countdown above shortcuts', async () => {
+  const baseMs = 1_700_000_000_000;
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'builder-loop-codex-watch-'));
+  execFileSync('git', ['init'], { cwd: repo, stdio: 'ignore' });
+
+  const report = path.join(repo, 'SFX-01-builder-report.md');
+  fs.writeFileSync(report, '# Report\n');
+  const reportTime = new Date(baseMs + ONE_MIN_MS);
+  fs.utimesSync(report, reportTime, reportTime);
+
+  const state = makeState({
+    task: 'SFX-01',
+    status: 'cho-builder',
+    statusAt: new Date(baseMs).toISOString(),
+    report,
+  });
+  const stateDir = path.join(repo, '.git', 'builder-loop');
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(path.join(stateDir, 'SFX-01.json'), JSON.stringify(state, null, 2));
+
+  const calls = [];
+  let builderReadCount = 0;
+  const io = {
+    now: () => baseMs + FIVE_MIN_MS,
+    sleep: async () => {},
+    log: () => {},
+    bell: () => {},
+    herdr: (args) => {
+      calls.push(args);
+      if (args[0] === 'agent' && args[1] === 'get') {
+        return { ok: true, out: JSON.stringify({ agent_status: 'idle' }) };
+      }
+      if (args[0] === 'pane' && args[1] === 'read' && args[2] === 'w1:p2') {
+        builderReadCount++;
+        const resetTimer = builderReadCount === 1 ? '4h12m' : '4h07m';
+        return {
+          ok: true,
+          out: [
+            'Wrote report to SFX-01-builder-report.md',
+            `GPT-6.1 Terra (Medium)  $--  ctx 18%  5h 22% reset ${resetTimer}  7d 9% reset 6d23h`,
+            '← for agents · ? for shortcuts',
+          ].join('\n'),
+        };
+      }
+      if (args[0] === 'pane' && args[1] === 'read') {
+        return { ok: true, out: 'Reviewer waiting\n' };
+      }
+      return { ok: true, out: '' };
+    },
+  };
+
+  const ctx = loopMod.createWatchContext();
+
+  // Lượt 1: lấy mốc màn hình builder.
+  const r1 = await loopMod.watchTick(repo, 'SFX-01', { once: false }, ctx, io);
+  assert.equal(r1.code, 0);
+  assert.equal(calls.filter((c) => c[0] === 'agent' && c[1] === 'prompt').length, 0);
+
+  // Lượt 2: chỉ đồng hồ reset ở dòng áp chót đổi -> phải phát hiện builder đã dừng và gửi NHẮC sang reviewer.
+  const r2 = await loopMod.watchTick(repo, 'SFX-01', { once: false }, ctx, io);
+  assert.equal(r2.code, 1);
+  const prompts = calls.filter((c) => c[0] === 'agent' && c[1] === 'prompt' && c[2] === 'w1:p1');
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0][3], /NHẮC SFX-01:.*Coi như XONG và review/);
 });

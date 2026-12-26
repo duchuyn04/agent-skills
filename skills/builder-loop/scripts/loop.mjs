@@ -38,6 +38,8 @@ const FLAT_ROUNDS = 3; // số lỗi chặn không giảm qua 3 lượt (2 lần
 const GRACE_MS = 2 * 60_000; // builder hoặc reviewer vừa dừng chưa tới 2 phút thì chưa nhắc
 const ENTER_CHECK_DELAY_MS = 1500; // chờ ngắn sau khi gửi prompt để kịp thấy chữ kẹt ở ô nhập
 const ENTER_TAIL_LINES = 6; // chỉ quét vài dòng cuối màn hình, tránh khớp nhầm log cũ phía trên
+const FOOTER_TAIL_LINES = 4; // chỉ quét vài dòng không rỗng cuối màn hình để bỏ chân trang trạng thái
+const QUOTA_PATTERN = /quota reached|usage limit|rate limit|hết (?:quota|hạn mức)/i;
 
 const USAGE = `Cách dùng (chạy ở gốc repo, hoặc thêm --repo <thư mục>):
   node loop.mjs snapshot --task <mã>                  tạo ảnh chụp lượt kế tiếp
@@ -472,20 +474,39 @@ function readScreen(pane, runHerdr = herdr) {
   return r.ok ? r.out : null;
 }
 
-// Bỏ dòng trạng thái cuối (ctx, quota, giờ reset đổi theo thời gian) và ký tự spinner braille,
-// phần còn lại chỉ đổi khi agent thật sự in thêm hoặc đếm giờ lệnh đang chạy.
+// Nhận dạng dòng chân trang trạng thái (ctx, hạn mức 5h/7d, đồng hồ reset) thường đổi theo phút.
+// Không xóa dòng báo hết hạn mức để classifyScreen vẫn phát hiện được trạng thái quota.
+function isStatusFooterLine(line) {
+  if (QUOTA_PATTERN.test(line)) return false;
+  return (
+    /\bctx(?::|\s)\s*[\[\(]?(?:\d|--|\.{2,}|[\u2500-\u259F●○▪▫])/i.test(line) ||
+    /\|\s*(?:ctx|5h|7d)\b/i.test(line) ||
+    /\b(?:5h|7d)(?::|\s)\s*\d+%/i.test(line) ||
+    /\bresets?\s+(?:in\s+)?(?:\d+[dhms])(?:\s*\d+[dhms])*\b/i.test(line)
+  );
+}
+
+// Bỏ các dòng chân trang trạng thái ở đáy màn hình (ctx, quota, giờ reset đổi theo thời gian — kể cả khi
+// nằm trên dòng phím tắt như ở Codex) và ký tự spinner braille; phần còn lại chỉ đổi khi agent thật sự in thêm
+// hoặc đếm giờ lệnh đang chạy.
 function screenFingerprint(text) {
   const lines = text.split(/\r?\n/).map((l) => l.replace(/[\u2800-\u28FF]/g, '').trimEnd());
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  if (lines.length && /ctx\s|\|\s*5h\s|\|\s*7d\s/.test(lines[lines.length - 1])) lines.pop();
+  let seen = 0;
+  for (let i = lines.length - 1; i >= 0 && seen < FOOTER_TAIL_LINES; i--) {
+    if (!lines[i].trim()) continue;
+    seen++;
+    if (isStatusFooterLine(lines[i])) lines.splice(i, 1);
+  }
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   return lines.join('\n');
 }
 
 // busy: agent đang chạy lệnh hoặc đang nghĩ. quota: agent dừng vì hết hạn mức. quiet: không thấy dấu hiệu nào.
 function classifyScreen(text) {
   const tail = screenFingerprint(text).split('\n').slice(-12).join('\n');
-  const quota = tail.match(/^.*(quota reached|usage limit|rate limit|hết (quota|hạn mức)).*$/im);
-  if (quota) return { kind: 'quota', detail: quota[0].trim() };
+  const quota = tail.split('\n').find((line) => QUOTA_PATTERN.test(line));
+  if (quota) return { kind: 'quota', detail: quota.trim() };
   if (/[\u2800-\u28FF]/.test(text.split(/\r?\n/).slice(-8).join('\n'))) return { kind: 'busy' };
   // Chỉ nhận dạng dòng trạng thái đang chạy của agy: "● Running (...)", "Running command...", "Loading...", "N/M steps".
   // Không nhận từ "Running" đứng riêng, vì lời agent đã in có thể chứa từ này khi nó đã dừng.
