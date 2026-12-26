@@ -486,7 +486,7 @@ function isStatusFooterLine(line) {
   );
 }
 
-// Bỏ các dòng chân trang trạng thái ở đáy màn hình (ctx, quota, giờ reset đổi theo thời gian — kể cả khi
+// Bỏ các dòng chân trang trạng thái ở đáy màn hình (ctx, quota, giờ reset đổi theo thời gian, kể cả khi
 // nằm trên dòng phím tắt như ở Codex) và ký tự spinner braille; phần còn lại chỉ đổi khi agent thật sự in thêm
 // hoặc đếm giờ lệnh đang chạy.
 function screenFingerprint(text) {
