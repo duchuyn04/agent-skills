@@ -72,8 +72,8 @@ Mỗi lần đổi `status`, script ghi kèm giờ. Bảng này cũng là cách 
 | `chuan-bi` | đang đọc tiêu chí, chưa giao việc | bước 4. Ảnh chụp 0 và mốc `start` đã có thì không tạo lại |
 | `cho-builder` | đã gửi việc, chờ tin XONG | chạy `watch --once`. Báo cáo đã cập nhật thì coi như XONG và sang bước 10, không thì quay lại bước 9 |
 | `dang-review` | đang review lượt hiện tại | bước 10 với lượt trong file trạng thái. Ảnh chụp của lượt đã có thì không tạo lại |
-| `cho-nguoi-dung` | task đạt, chờ người dùng báo "ok" hoặc trả lời câu hỏi ở `note` | nhắc lại người dùng việc đang chờ |
-| `commit` | đang commit sau khi người dùng báo "ok" | bước 14. Xem `git log -1` và `git status` để biết commit đã có chưa |
+| `cho-nguoi-dung` | task dừng chờ người dùng (câu hỏi ở `note`, hoặc đã xong với `chỉ báo cáo`) | nhắc lại người dùng việc đang chờ |
+| `commit` | đang commit sau khi task đạt | bước 14. Xem `git log -1` và `git status` để biết commit đã có chưa |
 | `xong` | đã commit và dọn ảnh chụp | không làm gì |
 | `dung` | người dùng dừng task | không làm gì |
 
@@ -126,10 +126,10 @@ In lại bước báo XONG để dán vào cuối file review mỗi lượt.
 ## Theo dõi builder và reviewer bị treo: watch
 
 ```bash
-node "<skill>/scripts/loop.mjs" watch --task CAT-05 --every 5
+node "<skill>/scripts/loop.mjs" watch --task CAT-05 --every 2
 ```
 
-Cứ 5 phút, script đọc file trạng thái, hỏi Herdr trạng thái và đọc màn hình hiện tại của cả pane builder lẫn pane reviewer. Herdr báo `idle` cả khi agent đang đợi một lệnh dài như pytest hay build, nên `idle` một mình chưa đủ kết luận agent đã dừng.
+Cứ 2 phút, script đọc file trạng thái, hỏi Herdr trạng thái và đọc màn hình hiện tại của cả pane builder lẫn pane reviewer. Herdr báo `idle` cả khi agent đang đợi một lệnh dài như pytest hay build, nên `idle` một mình chưa đủ kết luận agent đã dừng.
 
 ### Phát hiện builder bị treo
 

@@ -36,6 +36,7 @@ const FLAGS = new Set(['force', 'list', 'next', 'stat', 'no-evidence', 'once']);
 const ID_STREAK = 3; // cùng một mã lỗi còn mở ở 3 lượt liên tiếp thì ngắt
 const FLAT_ROUNDS = 3; // số lỗi chặn không giảm qua 3 lượt (2 lần so) thì ngắt
 const GRACE_MS = 2 * 60_000; // builder hoặc reviewer vừa dừng chưa tới 2 phút thì chưa nhắc
+const DEFAULT_WATCH_EVERY_MINUTES = 2; // mặc định kiểm tra builder và reviewer mỗi 2 phút
 const ENTER_CHECK_DELAY_MS = 1500; // chờ ngắn sau khi gửi prompt để kịp thấy chữ kẹt ở ô nhập
 const ENTER_TAIL_LINES = 6; // chỉ quét vài dòng cuối màn hình, tránh khớp nhầm log cũ phía trên
 const FOOTER_TAIL_LINES = 4; // chỉ quét vài dòng không rỗng cuối màn hình để bỏ chân trang trạng thái
@@ -836,10 +837,15 @@ async function watchTick(repo, task, opts, ctx, io = defaultWatchIo()) {
   return { done: false, code: builderAlerted || reviewerAlerted ? 1 : 0 };
 }
 
-async function cmdWatch(repo, opts) {
-  const everyMs = Math.max(1, Number(opts.every ?? 5)) * 60_000;
+function watchIntervalMs(every) {
+  const minutes = every === undefined ? DEFAULT_WATCH_EVERY_MINUTES : Number(every);
+  if (!Number.isFinite(minutes)) throw new UsageError('--every phải là số phút hợp lệ.');
+  return Math.max(1, minutes) * 60_000;
+}
+
+async function cmdWatch(repo, opts, io = defaultWatchIo()) {
+  const everyMs = watchIntervalMs(opts.every);
   const ctx = createWatchContext();
-  const io = defaultWatchIo();
   for (;;) {
     const result = await watchTick(repo, opts.task, opts, ctx, io);
     if (result.done || opts.once) return result.code;
@@ -951,6 +957,7 @@ if (isMain()) process.exitCode = await main();
 export {
   breaker,
   classifyScreen,
+  cmdWatch,
   createWatchContext,
   hasActiveSlowTest,
   parseAgentStatus,
@@ -958,5 +965,6 @@ export {
   screenFingerprint,
   shouldPressEnter,
   stuckMessage,
+  watchIntervalMs,
   watchTick,
 };

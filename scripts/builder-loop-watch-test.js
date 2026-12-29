@@ -659,3 +659,51 @@ test('watchTick detects idle Codex builder whose only screen change is the reset
   assert.equal(prompts.length, 1);
   assert.match(prompts[0][3], /NHẮC SFX-01:.*Coi như XONG và review/);
 });
+
+// ---------- watchIntervalMs & cmdWatch ----------
+
+test('watchIntervalMs defaults to 2 minutes, respects --every, clamps below 1 minute, and rejects non-numbers', () => {
+  assert.equal(loopMod.watchIntervalMs(undefined), 2 * ONE_MIN_MS);
+  assert.equal(loopMod.watchIntervalMs('5'), FIVE_MIN_MS);
+  assert.equal(loopMod.watchIntervalMs(3), 3 * ONE_MIN_MS);
+  assert.equal(loopMod.watchIntervalMs('0'), ONE_MIN_MS);
+  assert.equal(loopMod.watchIntervalMs('-2'), ONE_MIN_MS);
+  assert.throws(() => loopMod.watchIntervalMs('abc'), /--every/);
+});
+
+test('cmdWatch sleeps 2 minutes between ticks by default and honors explicit --every', async () => {
+  const baseMs = 1_700_000_000_000;
+  const state = makeState({ status: 'cho-builder', statusAt: new Date(baseMs).toISOString() });
+  const repo = makeTempRepoWithState(state);
+  const stateFile = path.join(repo, '.git', 'builder-loop', 'CAT-05.json');
+
+  const runWithOpts = async (opts) => {
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
+    const sleeps = [];
+    const io = {
+      now: () => baseMs + ONE_MIN_MS,
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        // Đổi trạng thái sang xong sau lần ngủ đầu tiên để vòng lặp kết thúc gọn.
+        fs.writeFileSync(stateFile, JSON.stringify({ ...state, status: 'xong' }, null, 2));
+      },
+      log: () => {},
+      bell: () => {},
+      herdr: (args) => {
+        if (args[0] === 'agent' && args[1] === 'get') {
+          return { ok: true, out: JSON.stringify({ agent_status: 'working' }) };
+        }
+        if (args[0] === 'pane' && args[1] === 'read') {
+          return { ok: true, out: 'Working...\n' };
+        }
+        return { ok: true, out: '' };
+      },
+    };
+    const code = await loopMod.cmdWatch(repo, { task: 'CAT-05', ...opts }, io);
+    assert.equal(code, 0);
+    return sleeps;
+  };
+
+  assert.deepEqual(await runWithOpts({}), [2 * ONE_MIN_MS]);
+  assert.deepEqual(await runWithOpts({ every: '5' }), [FIVE_MIN_MS]);
+});

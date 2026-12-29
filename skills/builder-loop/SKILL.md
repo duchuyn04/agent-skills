@@ -9,7 +9,7 @@ metadata:
 
 ## Overview
 
-Skill này chia việc cho hai agent. Builder viết code của task trong một pane Herdr khác. Phiên hiện tại làm reviewer: giao việc, review từng lượt, yêu cầu sửa đến khi task đạt, và chỉ commit khi người dùng báo "ok". Herdr là terminal multiplexer cho coding agent: nhiều agent chạy trong các pane cạnh nhau và nhắn tin cho nhau được.
+Skill này chia việc cho hai agent. Builder viết code của task trong một pane Herdr khác. Phiên hiện tại làm reviewer: giao việc, review từng lượt, yêu cầu sửa đến khi task đạt, rồi làm tiếp việc ghi trong đối số (`chỉ báo cáo`, `commit` hoặc `commit và push`). Herdr là terminal multiplexer cho coding agent: nhiều agent chạy trong các pane cạnh nhau và nhắn tin cho nhau được.
 
 Lỗi được chặn bằng kiểm tra tự động trước (`scripts/check-task.mjs`, lint và test của repo), bằng phán đoán của reviewer sau. Lỗi lặp lại qua nhiều task được biến thành phép kiểm mới, để task sau không mắc lại.
 
@@ -162,14 +162,14 @@ Ghi đường dẫn đầy đủ trong mọi tin nhắn gửi builder. Builder k
     - cầu dao của `loop.mjs round` ngắt: cùng một mã lỗi còn mở 3 lượt liên tiếp, hoặc số lỗi chặn không giảm qua 3 lượt. Báo người dùng mã lỗi, lý do builder chưa sửa được và cách đi tiếp đề xuất, ví dụ đổi cách sửa, chia nhỏ task hoặc để người dùng tự quyết thiết kế.
 
     Khi dừng, chạy `loop.mjs state --task <task> --set status=cho-nguoi-dung --set note="<câu hỏi>"` để phiên sau biết đang chờ gì.
-13. Task đạt (kể cả theo luật review 7) thì báo người dùng và dừng. Không commit trước khi người dùng báo "ok".
-    - Ghi lượt cuối bằng `loop.mjs round --task <task> --blocking 0`, rồi `loop.mjs state --task <task> --set status=cho-nguoi-dung`.
-    - Giữ thay đổi theo mục `Review của người dùng`.
-    - Liệt kê file đã đổi trong `Phạm vi commit`, để người dùng biết cần xem file nào.
+13. Task đạt (kể cả theo luật review 7) thì hoàn tất phần chốt task và báo cáo cho người dùng. Không dừng chờ người dùng báo "ok" nếu đối số đã yêu cầu `commit` hoặc `commit và push`.
+    - Ghi lượt cuối bằng `loop.mjs round --task <task> --blocking 0`.
     - Tick `[x]` từng tiêu chí đã đạt (reviewer đã đối chiếu bằng chứng) và dòng tiến độ của task, theo mục `Tiêu chí task`. Giữ `[ ]` cho tiêu chí chưa kiểm được và mục người dùng tự xác nhận, ví dụ "Review với người dùng". Không sửa nội dung tiêu chí. Bước này chỉ chạy khi task đã pass, nên tick luôn nằm cùng commit của task.
     - Cập nhật bảng `Lỗi lặp lại` của hồ sơ theo mục "Lỗi lặp lại" bên dưới.
-    - Người dùng yêu cầu sửa thì giao lại cho builder, rồi review như một lượt bình thường.
-14. Người dùng báo "ok" thì chạy `loop.mjs state --task <task> --set status=commit`, rồi làm đúng việc ghi trong đối số.
+    - Liệt kê file đã đổi trong `Phạm vi commit` trong báo cáo cho người dùng.
+    - Nếu đối số là `commit` hoặc `commit và push`: chuyển thẳng sang bước 14.
+    - Nếu đối số là `chỉ báo cáo`: giữ thay đổi theo mục `Review của người dùng`, chạy `loop.mjs state --task <task> --set status=cho-nguoi-dung`; nếu hàng đợi còn task thì làm tiếp theo mục "Hàng đợi nhiều task". Khi người dùng yêu cầu sửa thì giao lại cho builder, rồi review như một lượt bình thường.
+14. Khi đối số là `commit` hoặc `commit và push` (hoặc khi người dùng yêu cầu commit sau bước 13), chạy `loop.mjs state --task <task> --set status=commit`, rồi làm đúng việc ghi trong đối số.
     - Giao commit và push cho builder bằng một file giao việc riêng.
     - Stage từng file trong `Phạm vi commit` bằng `git add -- <đường dẫn>`. Không stage file ngoài phạm vi.
     - Trước khi commit, chạy `git diff --cached --name-only`. Mọi dòng phải nằm trong `Phạm vi commit`.
@@ -177,15 +177,15 @@ Ghi đường dẫn đầy đủ trong mọi tin nhắn gửi builder. Builder k
     - Không dùng `--force`.
     - Sau khi commit, chạy `loop.mjs cleanup --task <task>`. Lệnh xóa mọi ảnh chụp của task, kể cả lượt 0 và mốc `start`, rồi chuyển trạng thái sang `xong`.
     - Tự kiểm tra hash commit, message và trạng thái remote.
-    - Hàng đợi còn task thì làm tiếp theo mục "Hàng đợi nhiều task".
+    - Hàng đợi còn task thì làm tiếp ngay theo mục "Hàng đợi nhiều task".
 
 ## Hàng đợi nhiều task
 
 Đối số có nhiều mã task thì chạy lần lượt, người dùng không phải gõ lại `/builder-loop` cho từng task.
 
 1. Ở bước 2, ghi hàng đợi bằng `loop.mjs queue --set <mã 2>,<mã 3> --after "<việc sau khi đạt>"`. Task đầu tiên chạy ngay nên không nằm trong hàng đợi.
-2. Mỗi task vẫn dừng ở bước 13 chờ người dùng báo "ok". Hàng đợi không bỏ qua bước này.
-3. Xong bước 14, chạy `loop.mjs queue --next`.
+2. Xong mỗi task (hết bước 14 nếu đối số là `commit` hoặc `commit và push`, hoặc hết bước 13 nếu là `chỉ báo cáo`), chạy ngay `loop.mjs queue --next` để sang task kế tiếp mà không dừng chờ người dùng báo "ok".
+3. Xử lý kết quả của `loop.mjs queue --next`:
    - Lệnh in mã task: bắt đầu task đó từ bước 4 với builder hiện tại. Bước 7 vẫn xóa ngữ cảnh builder.
    - Lệnh in `Hàng đợi trống.`: báo người dùng đã xong cả hàng đợi, kèm bảng `loop.mjs stats`.
 4. Việc sau khi đạt là `chỉ báo cáo` thì thay đổi chưa commit của task trước còn trong thư mục làm việc khi task sau bắt đầu. Mốc `start` và ảnh chụp 0 của task sau đã tính phần này, nên diff của task sau không lẫn. Báo người dùng rằng thay đổi của nhiều task đang dồn lại chưa commit.
@@ -369,7 +369,7 @@ Trong lúc builder chạy, báo trạng thái ngắn sau mỗi lượt review.
 - Cùng một mã lỗi còn mở từ 3 lượt trở lên mà vòng lặp vẫn chạy, và người dùng chưa đặt `breaker=off`.
 - Builder tự tick tiêu chí trước khi task pass review.
 - Reviewer tick tiêu chí mà không có test hoặc bằng chứng chạy thật đã đối chiếu.
-- Có lệnh `git add -A`, `git add .`, hoặc commit trước khi người dùng báo "ok".
+- Có lệnh `git add -A`, `git add .`, hoặc tự commit khi đối số là `chỉ báo cáo`.
 - File review lượt sau viết lại mô tả của lỗi cũ, hoặc mở lỗi mới ở code mà lần sửa không chạm tới.
 - Lượt review không có agent review độc lập, và file review không ghi lý do.
 - Một lỗi đã gặp ở hai task mà bảng `Lỗi lặp lại` của hồ sơ không đổi.
@@ -387,5 +387,5 @@ Trước khi báo người dùng task đạt:
 - [ ] Lệnh nhanh xanh sau lần sửa cuối. Lệnh chậm đã chạy theo luật chạy test 3, hoặc báo cáo ghi lý do bỏ.
 - [ ] Mọi lượt có agent review độc lập, hoặc file review ghi lý do thiếu.
 - [ ] Bảng `Lỗi lặp lại` của hồ sơ đã cập nhật.
-- [ ] Lượt cuối đã ghi bằng `loop.mjs round --blocking 0`, và file trạng thái ở `cho-nguoi-dung`.
-- [ ] Chưa có commit nào. Thay đổi được giữ theo mục `Review của người dùng`.
+- [ ] Lượt cuối đã ghi bằng `loop.mjs round --blocking 0`.
+- [ ] Nếu đối số là `chỉ báo cáo`: chưa có commit nào, file trạng thái ở `cho-nguoi-dung`, thay đổi được giữ theo mục `Review của người dùng`. Nếu đối số là `commit` hoặc `commit và push`: đã commit đúng `Phạm vi commit`, chạy `loop.mjs cleanup` và chuyển trạng thái sang `xong`.
