@@ -46,7 +46,7 @@ Lệnh `start` và `check` không đổi file nào trong thư mục làm việc 
 node "<thư mục skill>/scripts/check-task.mjs" evidence --task CAT-05 --module catalog
 ```
 
-Kết quả mong đợi: một dòng đường dẫn, ví dụ `<gốc repo>/.builder-loop-evidence/catalog/CAT-05`. Lệnh tạo thư mục nếu chưa có, cùng hai thư mục con `picture/` (ảnh) và `video/` (video), và tự thêm thư mục gốc bằng chứng vào `.gitignore` nếu nằm trong repo và chưa được Git bỏ qua.
+Kết quả mong đợi: một dòng đường dẫn, ví dụ `<gốc repo>/.builder-loop-evidence/catalog/CAT-05` (hoặc `CAT-05-v2`, `CAT-05-v3`... nếu thư mục phiên bản trước đã có file ảnh hoặc video). Lệnh tạo sẵn hai thư mục con `picture/` (ảnh) và `video/` (video), giữ nguyên các bản cũ và tự thêm thư mục gốc bằng chứng vào `.gitignore` nếu nằm trong repo và chưa được Git bỏ qua.
 
 Đường dẫn có dạng `<gốc bằng chứng>/<module>/<task>/`. Gốc mặc định là `.builder-loop-evidence` (nằm trong gốc repo và được ẩn trong `.gitignore`). Nếu hồ sơ đặt `evidence.dir` chứa `{repo}` (ví dụ `~/builder-loop-evidence/{repo}`), `{repo}` lấy tên repo chính kể cả khi chạy trong worktree.
 

@@ -203,3 +203,118 @@ test('loop.mjs handoff creates repo-local evidence dir and ensures .gitignore en
   const handoff = fs.readFileSync(out, 'utf8');
   assert.match(handoff, /\.builder-loop-evidence\/catalog\/CAT-05/);
 });
+
+// ---------- phiên bản hóa thư mục bằng chứng (-v2, -v3...) ----------
+
+test('check-task evidence reuses v1 folder when empty and allocates -v2, -v3 once media exists', () => {
+  const repo = makeTempRepo();
+
+  // Lần đầu: tạo CAT-05 (v1).
+  const r1 = runScript(CHECK_TASK_PATH, ['evidence', '--task', 'CAT-05', '--module', 'catalog'], repo);
+  assert.equal(r1.status, 0, r1.stderr);
+  const v1Dir = path.resolve(repo, '.builder-loop-evidence', 'catalog', 'CAT-05');
+  assert.equal(path.resolve(r1.stdout.trim()), v1Dir);
+
+  // Thư mục v1 còn rỗng -> gọi lại vẫn dùng v1, không nhảy lên v2.
+  const r1Again = runScript(CHECK_TASK_PATH, ['evidence', '--task', 'CAT-05', '--module', 'catalog'], repo);
+  assert.equal(r1Again.status, 0, r1Again.stderr);
+  assert.equal(path.resolve(r1Again.stdout.trim()), v1Dir);
+
+  // Thêm file media vào v1 -> gọi evidence sẽ cấp CAT-05-v2 và giữ nguyên v1.
+  fs.writeFileSync(path.join(v1Dir, 'picture', '01-home.png'), 'png-v1');
+  const r2 = runScript(CHECK_TASK_PATH, ['evidence', '--task', 'CAT-05', '--module', 'catalog'], repo);
+  assert.equal(r2.status, 0, r2.stderr);
+  const v2Dir = path.resolve(repo, '.builder-loop-evidence', 'catalog', 'CAT-05-v2');
+  assert.equal(path.resolve(r2.stdout.trim()), v2Dir);
+  assert.equal(fs.existsSync(path.join(v2Dir, 'picture')), true);
+  assert.equal(fs.existsSync(path.join(v2Dir, 'video')), true);
+  assert.equal(fs.readFileSync(path.join(v1Dir, 'picture', '01-home.png'), 'utf8'), 'png-v1');
+
+  // v2 còn rỗng -> gọi lại vẫn giữ v2.
+  const r2Again = runScript(CHECK_TASK_PATH, ['evidence', '--task', 'CAT-05', '--module', 'catalog'], repo);
+  assert.equal(r2Again.status, 0, r2Again.stderr);
+  assert.equal(path.resolve(r2Again.stdout.trim()), v2Dir);
+
+  // Thêm media vào v2 -> gọi evidence sẽ cấp CAT-05-v3.
+  fs.writeFileSync(path.join(v2Dir, 'video', '01-flow.webm'), 'webm-v2');
+  const r3 = runScript(CHECK_TASK_PATH, ['evidence', '--task', 'CAT-05', '--module', 'catalog'], repo);
+  assert.equal(r3.status, 0, r3.stderr);
+  const v3Dir = path.resolve(repo, '.builder-loop-evidence', 'catalog', 'CAT-05-v3');
+  assert.equal(path.resolve(r3.stdout.trim()), v3Dir);
+});
+
+test('check-task check validates the latest versioned folder (-v2) without flagging v1 files as orphans', () => {
+  const repo = makeTempRepo({ '.gitignore': '.builder-loop-evidence/\n' });
+  const v1Dir = path.join(repo, '.builder-loop-evidence', 'catalog', 'CAT-05');
+  fs.mkdirSync(path.join(v1Dir, 'picture'), { recursive: true });
+  fs.mkdirSync(path.join(v1Dir, 'video'), { recursive: true });
+  fs.writeFileSync(path.join(v1Dir, 'picture', '01-old.png'), 'old-png');
+  fs.writeFileSync(path.join(v1Dir, 'video', '01-old.webm'), 'old-webm');
+
+  assert.equal(runScript(CHECK_TASK_PATH, ['start', '--task', 'CAT-05'], repo).status, 0);
+
+  // Tạo CAT-05-v2 và bỏ ảnh + video mới vào đó.
+  const ev = runScript(CHECK_TASK_PATH, ['evidence', '--task', 'CAT-05', '--module', 'catalog'], repo);
+  assert.equal(ev.status, 0, ev.stderr);
+  const v2Dir = ev.stdout.trim();
+  assert.match(v2Dir, /CAT-05-v2$/);
+
+  const pic2 = path.join(v2Dir, 'picture', '01-fixed.png');
+  const vid2 = path.join(v2Dir, 'video', '01-fixed.webm');
+  fs.writeFileSync(pic2, 'new-png');
+  fs.writeFileSync(vid2, 'new-webm');
+
+  const report = path.join(os.tmpdir(), `report-v2-${Date.now()}.md`);
+  fs.writeFileSync(report, `Ảnh: \`${pic2}\`\nVideo: \`${vid2}\`\n`);
+
+  const res = runScript(
+    CHECK_TASK_PATH,
+    ['check', '--task', 'CAT-05', '--module', 'catalog', '--report', report],
+    repo,
+  );
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  assert.match(res.stdout, /Kết quả: 0 LỖI/);
+  assert.doesNotMatch(res.stdout, /nằm ngoài thư mục/);
+  assert.doesNotMatch(res.stdout, /01-old\.png/);
+});
+
+test('loop.mjs handoff reuses active evidenceDir on --force and allocates -v2 after task is xong', () => {
+  const repo = makeTempRepo();
+  const out = path.join(os.tmpdir(), `handoff-ver-${Date.now()}.md`);
+
+  // Lần chạy 1: tạo v1 và lưu evidenceDir vào state.
+  const h1 = runScript(LOOP_PATH, ['handoff', '--task', 'CAT-05', '--module', 'catalog', '--out', out], repo);
+  assert.equal(h1.status, 0, h1.stderr);
+  assert.match(fs.readFileSync(out, 'utf8'), /\.builder-loop-evidence\/catalog\/CAT-05`/);
+
+  const v1Dir = path.join(repo, '.builder-loop-evidence', 'catalog', 'CAT-05');
+  fs.writeFileSync(path.join(v1Dir, 'picture', '01-home.png'), 'png-v1');
+
+  // Chạy lại handoff --force khi task vẫn đang mở (chuan-bi) -> giữ nguyên v1.
+  const h1Force = runScript(
+    LOOP_PATH,
+    ['handoff', '--task', 'CAT-05', '--module', 'catalog', '--out', out, '--force'],
+    repo,
+  );
+  assert.equal(h1Force.status, 0, h1Force.stderr);
+  assert.match(fs.readFileSync(out, 'utf8'), /\.builder-loop-evidence\/catalog\/CAT-05`/);
+  assert.doesNotMatch(fs.readFileSync(out, 'utf8'), /CAT-05-v2/);
+
+  // Chốt task sang xong rồi mở lại handoff --force -> tự tăng lên CAT-05-v2.
+  const doneRes = runScript(LOOP_PATH, ['state', '--task', 'CAT-05', '--set', 'status=xong'], repo);
+  assert.equal(doneRes.status, 0, doneRes.stderr);
+
+  const h2 = runScript(
+    LOOP_PATH,
+    ['handoff', '--task', 'CAT-05', '--module', 'catalog', '--out', out, '--force'],
+    repo,
+  );
+  assert.equal(h2.status, 0, h2.stderr);
+  assert.match(fs.readFileSync(out, 'utf8'), /\.builder-loop-evidence\/catalog\/CAT-05-v2`/);
+
+  // State của task đã cập nhật evidenceDir sang CAT-05-v2.
+  const st = runScript(LOOP_PATH, ['state', '--task', 'CAT-05'], repo);
+  assert.equal(st.status, 0, st.stderr);
+  const parsed = JSON.parse(st.stdout);
+  assert.match(parsed.evidenceDir, /CAT-05-v2$/);
+});

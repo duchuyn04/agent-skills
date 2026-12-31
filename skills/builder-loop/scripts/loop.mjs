@@ -31,7 +31,7 @@ import {
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TASK_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const STATUSES = ['chuan-bi', 'cho-builder', 'dang-review', 'cho-nguoi-dung', 'commit', 'xong', 'dung'];
-const STATE_KEYS = ['status', 'builderPane', 'reviewerPane', 'module', 'exchangeDir', 'handoff', 'report', 'after', 'breaker', 'note'];
+const STATE_KEYS = ['status', 'builderPane', 'reviewerPane', 'module', 'exchangeDir', 'evidenceDir', 'handoff', 'report', 'after', 'breaker', 'note'];
 const FLAGS = new Set(['force', 'list', 'next', 'stat', 'no-evidence', 'once']);
 const ID_STREAK = 3; // cùng một mã lỗi còn mở ở 3 lượt liên tiếp thì ngắt
 const FLAT_ROUNDS = 3; // số lỗi chặn không giảm qua 3 lượt (2 lần so) thì ngắt
@@ -381,7 +381,7 @@ function handoffText(repo, opts, state, cfg) {
   add(`- Không tách lệnh test ra nền bằng ${code('&')}, ${code('nohup')} hay ${code('Start-Process')} rồi kết thúc lượt: reviewer không nhận được tin xong và vòng lặp đứng yên.`, '');
 
   if (!opts['no-evidence']) {
-    const dir = prepareEvidenceDir(cfg, repo, opts.module, task);
+    const dir = state.evidenceDir;
     const guide = slash(path.join(SKILL_DIR, 'references', 'bang-chung.md'));
     const cursor = slash(path.join(SKILL_DIR, 'references', 'video-cursor.ts'));
     add('## Bằng chứng chạy thật', '');
@@ -418,6 +418,10 @@ function cmdHandoff(repo, opts) {
   state.handoff = slash(out);
   state.report = slash(path.join(path.dirname(out), `${opts.task}-builder-report.md`));
   state.reviewerPane ||= process.env.HERDR_PANE_ID || '';
+  if (!opts['no-evidence']) {
+    const reuseDir = !['xong', 'dung'].includes(state.status) ? state.evidenceDir : null;
+    state.evidenceDir = slash(prepareEvidenceDir(cfg, repo, opts.module, opts.task, { reuseDir }));
+  }
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, handoffText(repo, opts, state, cfg));
   writeState(repo, state);

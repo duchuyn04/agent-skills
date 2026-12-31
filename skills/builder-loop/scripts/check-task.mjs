@@ -404,6 +404,53 @@ function evidenceDir(cfg, repo, module, task) {
   return path.join(evidenceRoot(cfg, repo), module, task);
 }
 
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Liệt kê mọi thư mục phiên bản đang có của task trong cùng module: <task> (v1), <task>-v2, <task>-v3...
+function evidenceVersions(cfg, repo, module, task) {
+  const moduleDir = path.join(evidenceRoot(cfg, repo), module);
+  if (!fs.existsSync(moduleDir)) return [];
+  const versionRe = new RegExp(`^${escapeRegex(task)}-v([2-9]\\d*)$`);
+  const found = [];
+  for (const entry of fs.readdirSync(moduleDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name === task) {
+      found.push({ version: 1, dir: path.join(moduleDir, entry.name) });
+      continue;
+    }
+    const m = entry.name.match(versionRe);
+    if (m) found.push({ version: Number(m[1]), dir: path.join(moduleDir, entry.name) });
+  }
+  return found.sort((a, b) => a.version - b.version);
+}
+
+function latestEvidenceDir(cfg, repo, module, task) {
+  const versions = evidenceVersions(cfg, repo, module, task);
+  return versions.length ? versions[versions.length - 1].dir : evidenceDir(cfg, repo, module, task);
+}
+
+// Chưa có thư mục hoặc phiên bản mới nhất còn rỗng thì dùng lại; đã có file media thì cấp phiên bản kế tiếp (-v2, -v3...).
+function nextEvidenceDir(cfg, repo, module, task) {
+  const versions = evidenceVersions(cfg, repo, module, task);
+  if (!versions.length) return evidenceDir(cfg, repo, module, task);
+  const latest = versions[versions.length - 1];
+  if (listMedia(latest.dir).length === 0) return latest.dir;
+  return path.join(evidenceRoot(cfg, repo), module, `${task}-v${latest.version + 1}`);
+}
+
+function readActiveStateEvidenceDir(repo, task) {
+  try {
+    const common = git(repo, ['rev-parse', '--git-common-dir']).trim();
+    const file = path.join(path.resolve(repo, common), 'builder-loop', `${task}.json`);
+    if (!fs.existsSync(file)) return null;
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (['xong', 'dung'].includes(state.status)) return null;
+    return state.evidenceDir || null;
+  } catch {
+    return null;
+  }
+}
+
 // path.relative trên Windows không phân biệt hoa thường, nên so được ổ C: và c:.
 function isInside(dir, file) {
   const rel = path.relative(dir, file);
@@ -431,9 +478,12 @@ function ensureEvidenceIgnored(repo, rootDir) {
   return true;
 }
 
-function prepareEvidenceDir(cfg, repo, module, task) {
+function prepareEvidenceDir(cfg, repo, module, task, { reuseDir = null } = {}) {
   const root = evidenceRoot(cfg, repo);
-  const dir = path.join(root, module, task);
+  const moduleDir = path.join(root, module);
+  const dir = reuseDir && isInside(moduleDir, path.resolve(reuseDir))
+    ? path.resolve(reuseDir)
+    : nextEvidenceDir(cfg, repo, module, task);
   // Tạo sẵn hai thư mục con để builder không phải tự đoán tên.
   fs.mkdirSync(path.join(dir, PICTURE_SUBDIR), { recursive: true });
   fs.mkdirSync(path.join(dir, VIDEO_SUBDIR), { recursive: true });
@@ -465,7 +515,14 @@ function checkEvidence(f, cfg, repo, baseTime, changes, staged, inScope, opts) {
   const uiPaths = cfg.evidence?.uiPaths ?? [];
   const isUi = matcher(uiPaths);
   const uiFiles = uiPaths.length ? changes.filter((c) => inScope(c.file) && isUi(c.file)).map((c) => c.file) : [];
-  const expected = opts.module ? evidenceDir(cfg, repo, opts.module, opts.task) : null;
+  let expected = null;
+  if (opts.module) {
+    const moduleDir = path.join(root, opts.module);
+    const activeDir = readActiveStateEvidenceDir(repo, opts.task);
+    expected = activeDir && isInside(moduleDir, path.resolve(activeDir))
+      ? path.resolve(activeDir)
+      : latestEvidenceDir(cfg, repo, opts.module, opts.task);
+  }
 
   if (!opts.report) {
     if (uiFiles.length) f.warn('Diff chạm giao diện. Chạy lại với --report <file báo cáo> để kiểm ảnh và video.');
@@ -682,6 +739,9 @@ export {
   mainRepoName,
   evidenceRoot,
   evidenceDir,
+  evidenceVersions,
+  latestEvidenceDir,
+  nextEvidenceDir,
   ensureEvidenceIgnored,
   prepareEvidenceDir,
   PICTURE_SUBDIR,

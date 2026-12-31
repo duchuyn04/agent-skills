@@ -58,7 +58,7 @@ Lệnh `--set` đầu tiên tạo file nếu chưa có. Lệnh `snapshot` tự g
 | `status` | bước hiện tại, xem bảng dưới |
 | `builderPane`, `reviewerPane` | `pane_id` của builder và reviewer |
 | `module` | module của task |
-| `exchangeDir`, `handoff`, `report` | thư mục trao đổi, file giao việc, file báo cáo của builder |
+| `exchangeDir`, `evidenceDir`, `handoff`, `report` | thư mục trao đổi, thư mục bằng chứng của lần chạy hiện tại, file giao việc, file báo cáo của builder |
 | `after` | việc làm sau khi đạt: `chỉ báo cáo`, `commit` hoặc `commit và push` |
 | `breaker` | `off` khi người dùng cho vòng lặp chạy tiếp mà không hỏi lại |
 | `note` | ghi chú tự do, ví dụ câu hỏi đang chờ người dùng |
